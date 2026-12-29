@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Beni Tanı — 22 Soruluk Tanışma Testi</title>
+  <style>
+    :root {
+      --bg-1: #eef2ff;
+      --bg-2: #fdf2f8;
+      --bg-3: #f0fdfa;
+      --surface: rgba(255, 255, 255, 0.86);
+      --surface-solid: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --subtle: #64748b;
+      --border: rgba(15, 23, 42, 0.10);
+      --accent: #4f46e5;
+      --accent-2: #7c3aed;
+      --accent-soft: rgba(79, 70, 229, 0.10);
+      --ok: #059669;
+      --ok-soft: rgba(5, 150, 105, 0.12);
+      --danger: #dc2626;
+      --shadow: 0 18px 44px rgba(15, 23, 42, 0.10);
+      --radius: 22px;
+    }
+
+    body.dark {
+      --bg-1: #0b1120;
+      --bg-2: #1a1033;
+      --bg-3: #071e26;
+      --surface: rgba(15, 23, 42, 0.82);
+      --surface-solid: #0f172a;
+      --text: #f1f5f9;
+      --muted: #cbd5e1;
+      --subtle: #94a3b8;
+      --border: rgba(148, 163, 184, 0.22);
+      --accent: #818cf8;
+      --accent-2: #c084fc;
+      --accent-soft: rgba(129, 140, 248, 0.16);
+      --ok: #34d399;
+      --ok-soft: rgba(52, 211, 153, 0.16);
+      --shadow: 0 20px 52px rgba(0, 0, 0, 0.48);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: var(--text);
+      background: linear-gradient(135deg, var(--bg-1) 0%, var(--bg-2) 52%, var(--bg-3) 100%);
+      background-attachment: fixed;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: max(14px, env(safe-area-inset-top)) 14px max(24px, env(safe-area-inset-bottom));
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 520px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .brand span {
+      font-size: 0.78rem;
+      color: var(--subtle);
+      font-weight: 500;
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 13px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 1rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      padding: 24px 20px;
+      animation: fadeSlide 0.26s ease;
+    }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Başlangıç ekranı */
+    .welcome-emoji {
+      font-size: 2.6rem;
+      margin-bottom: 10px;
+    }
+
+    .welcome-title {
+      margin: 0 0 8px;
+      font-size: 1.55rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+    }
+
+    .welcome-desc {
+      margin: 0 0 18px;
+      font-size: 0.94rem;
+      line-height: 1.55;
+      color: var(--muted);
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-bottom: 16px;
+    }
+
+    .field label {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    input[type="text"],
+    textarea {
+      width: 100%;
+      font-family: inherit;
+      font-size: 1rem;
+      color: var(--text);
+      background: var(--surface-solid);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 13px 14px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    textarea {
+      min-height: 112px;
+      resize: vertical;
+      line-height: 1.45;
+    }
+
+    input[type="text"]:focus,
+    textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .meta-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .meta-pill {
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    /* İlerleme çubuğu */
+    .progress-box {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-bottom: 18px;
+    }
+
+    .progress-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--border);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Soru alanı */
+    .q-type-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 5px 11px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    .q-text {
+      margin: 0 0 18px;
+      font-size: clamp(1.2rem, 4.3vw, 1.44rem);
+      font-weight: 800;
+      line-height: 1.35;
+      letter-spacing: -0.015em;
+    }
+
+    .options-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .option-btn {
+      width: 100%;
+      text-align: left;
+      padding: 14px 16px;
+      border-radius: 15px;
+      border: 1.5px solid var(--border);
+      background: var(--surface-solid);
+      color: var(--text);
+      font-size: 0.96rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      transition: border-color 0.16s, background 0.16s, transform 0.1s;
+    }
+
+    .option-btn:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .option-btn:active {
+      transform: scale(0.985);
+    }
+
+    .option-btn.selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .option-check {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.78rem;
+      flex-shrink: 0;
+    }
+
+    .option-btn.selected .option-check {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .optional-note {
+      margin-top: 10px;
+    }
+
+    .optional-note input {
+      font-size: 0.92rem;
+      padding: 11px 13px;
+    }
+
+    .error-msg {
+      min-height: 18px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--danger);
+      margin-top: 8px;
+    }
+
+    /* Butonlar */
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 15px;
+      padding: 14px 18px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.12s, opacity 0.2s, background 0.2s;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      flex: 1;
+      color: #ffffff;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      box-shadow: 0 10px 22px rgba(79, 70, 229, 0.26);
+    }
+
+    .btn-secondary {
+      background: var(--surface-solid);
+      color: var(--text);
+      border: 1.5px solid var(--border);
+    }
+
+    .btn-full {
+      width: 100%;
+    }
+
+    .saved-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--ok);
+      background: var(--ok-soft);
+      padding: 6px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    .summary-header {
+      margin-bottom: 16px;
+    }
+
+    .summary-header h2 {
+      margin: 0 0 6px;
+      font-size: 1.4rem;
+      font-weight: 800;
+    }
+
+    .summary-header p {
+      margin: 0;
+      font-size: 0.88rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .share-box {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 14px 0 18px;
+    }
+
+    .answers-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 440px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .answer-item {
+      background: var(--surface-solid);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+    }
+
+    .answer-q {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--subtle);
+      margin-bottom: 4px;
+    }
+
+    .answer-a {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.38;
+      word-break: break-word;
+    }
+
+    .answer-note {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .shared-banner {
+      background: var(--accent-soft);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      border-radius: 14px;
+      padding: 11px 14px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+
+    .toast {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top));
+      left: 50%;
+      transform: translate(-50%, -18px);
+      background: rgba(15, 23, 42, 0.92);
+      color: #ffffff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s, transform 0.22s;
+      z-index: 90;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    .footer-note {
+      text-align: center;
+      font-size: 0.74rem;
+      color: var(--subtle);
+      line-height: 1.45;
+      padding: 4px 8px;
+    }
+
+    @media (max-width: 420px) {
+      .card {
+        padding: 20px 16px;
+      }
+
+      .share-box {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <main class="container">
+    <header class="topbar">
+      <div class="brand">
+        <h1>Beni Tanı Testi</h1>
+        <span>22 soru • Sunucusuz • Telefonda çalışır</span>
+      </div>
+      <div class="top-actions">
+        <button type="button" id="theme-btn" class="icon-btn" title="Temayı değiştir" aria-label="Temayı değiştir">🌙</button>
+      </div>
+    </header>
+
+    <!-- 1. GİRİŞ EKRANI -->
+    <section id="welcome-screen" class="card">
+      <div class="welcome-emoji">✨</div>
+      <h2 class="welcome-title">22 Soruda Seni Tanıyalım</h2>
+      <p class="welcome-desc">
+        İster seçeneklerden işaretle, ister aşağıdaki boşluğa kendi cevabını yaz. Sorular bitince tüm cevapların otomatik olarak kaydedilir; tek bir bağlantıyla veya metin olarak kolayca paylaşabilirsin.
+      </p>
+
+      <div class="meta-pills">
+        <span class="meta-pill">22 Soru</span>
+        <span class="meta-pill">Seçenekli + Yazılı</span>
+        <span class="meta-pill">Otomatik Kayıt</span>
+      </div>
+
+      <div class="field">
+        <label for="respondent-name">Adın veya Takma Adın (İsteğe bağlı)</label>
+        <input id="respondent-name" type="text" maxlength="40" placeholder="Örn: Ayşe, Deniz, Yusuf..." autocomplete="name" />
+      </div>
+
+      <button type="button" id="start-btn" class="btn btn-primary btn-full">Başla →</button>
+      <button type="button" id="view-saved-btn" class="btn btn-secondary btn-full hidden" style="margin-top:10px;">
+        Kaydedilen Son Cevapları Gör
+      </button>
+    </section>
+
+    <!-- 2. SORU EKRANI -->
+    <section id="quiz-screen" class="card hidden">
+      <div class="progress-box">
+        <div class="progress-row">
+          <span id="progress-label">Soru 1 / 22</span>
+          <span id="progress-pct">%5</span>
+        </div>
+        <div class="progress-track">
+          <div id="progress-fill" class="progress-fill"></div>
+        </div>
+      </div>
+
+      <div id="q-badge" class="q-type-badge">Çoktan Seçmeli</div>
+      <h2 id="q-text" class="q-text">Soru yükleniyor...</h2>
+
+      <!-- Seçenekli soru alanı -->
+      <div id="choice-area" class="hidden">
+        <div id="options-grid" class="options-grid"></div>
+        <div class="optional-note">
+          <input id="choice-note" type="text" maxlength="160" placeholder="İstersen altına kendi notunu/cevabını yazabilirsin..." />
+        </div>
+      </div>
+
+      <!-- Açık uçlu yazılı cevap alanı -->
+      <div id="text-area" class="hidden">
+        <textarea id="text-answer" maxlength="400" placeholder="Cevabını buraya yaz..."></textarea>
+      </div>
+
+      <div id="q-error" class="error-msg" aria-live="polite"></div>
+
+      <div class="btn-row">
+        <button type="button" id="prev-btn" class="btn btn-secondary">← Geri</button>
+        <button type="button" id="next-btn" class="btn btn-primary">Devam Et →</button>
+      </div>
+    </section>
+
+    <!-- 3. SONUÇ & KAYIT EKRANI -->
+    <section id="summary-screen" class="card hidden">
+      <div id="shared-banner" class="shared-banner hidden">
+        Bu cevaplar paylaşılan bir bağlantı üzerinden açıldı.
+      </div>
+
+      <div class="saved-badge" id="saved-badge">✓ Cevaplar bu cihazda kaydedildi</div>
+
+      <div class="summary-header">
+        <h2 id="summary-title">Teşekkürler! Tüm Cevaplar Hazır</h2>
+        <p id="summary-meta">22 / 22 soru cevaplandı.</p>
+      </div>
+
+      <div class="share-box">
+        <button type="button" id="copy-link-btn" class="btn btn-primary">🔗 Sonuç Bağlantısını Kopyala</button>
+        <button type="button" id="copy-text-btn" class="btn btn-secondary">📋 Cevapları Kopyala</button>
+        <button type="button" id="native-share-btn" class="btn btn-secondary">📤 Telefondan Paylaş</button>
+        <button type="button" id="download-btn" class="btn btn-secondary">💾 TXT İndir</button>
+      </div>
+
+      <div id="answers-list" class="answers-list"></div>
+
+      <div class="btn-row" style="margin-top:16px;">
+        <button type="button" id="retake-btn" class="btn btn-secondary btn-full">Baştan Doldur / Yeni Kişi</button>
+      </div>
+    </section>
+
+    <p class="footer-note">
+      Hiçbir veritabanı veya üyelik gerekmez. Cevaplar cihazında güvenle saklanır; istersen tek bağlantıyla paylaşabilirsin.
+    </p>
+  </main>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = "beni_tani_22_soru_v1";
+      const THEME_KEY = "beni_tani_theme_v1";
+
+      // 22 soruluk karma tanışma testi (seçenekli + açık uçlu yazılı)
+      const QUESTIONS = [
+        {
+          id: 1,
+          type: "choice",
+          text: "Aşağıdakilerden hangisini daha çok seversin?",
+          options: ["Sabah erken uyanıp güne başlamayı", "Gece geç saatlere kadar uyanık kalmayı", "İkisi de ruh halime göre değişir"]
+        },
+        {
+          id: 2,
+          type: "text",
+          text: "Ne tarz müzik seversin? Favori şarkını veya sanatçını yazar mısın?",
+          placeholder: "Örn: Türkçe rock, rap, pop, lo-fi..."
+        },
+        {
+          id: 3,
+          type: "choice",
+          text: "Boş bir hafta sonunda aşağıdakilerden hangisini tercih edersin?",
+          options: ["Evde film/dizi ve dinlenme", "Dışarıda arkadaşlarla buluşma", "Yeni yerler keşfetme / gezme", "Spor veya hobiyle uğraşma"]
+        },
+        {
+          id: 4,
+          type: "choice",
+          text: "İçecek olarak aşağıdakilerden hangisi vazgeçilmezin?",
+          options: ["Kahve (Türk kahvesi / latte / filtre)", "Çay", "Soğuk içecekler / limonata / soda", "Sıcak çikolata / bitki çayı"]
+        },
+        {
+          id: 5,
+          type: "text",
+          text: "En sevdiğin yemek veya asla hayır diyemeyeceğin tatlı nedir?",
+          placeholder: "Cevabını buraya yaz..."
+        },
+        {
+          id: 6,
+          type: "choice",
+          text: "Mevsim olarak hangisinde kendini daha mutlu hissedersin?",
+          options: ["İlkbahar (ılık ve çiçekli)", "Yaz (güneş ve deniz)", "Sonbahar (yağmur ve serinlik)", "Kış (kar ve battaniye)"]
+        },
+        {
+          id: 7,
+          type: "text",
+          text: "Hayatında izlediğin ve herkese önereceğin film veya dizi hangisi?",
+          placeholder: "Birkaç tane yazabilirsin..."
+        },
+        {
+          id: 8,
+          type: "choice",
+          text: "Tatil planı yapsan aşağıdakilerden hangisini seçersin?",
+          options: ["Deniz, kum, güneş", "Dağ, doğa ve kamp", "Tarihi/kültürel şehir turu", "Büyük bir metropolde alışveriş ve eğlence"]
+        },
+        {
+          id: 9,
+          type: "text",
+          text: "Şu an aniden uçak biletin olsa ilk nereye gitmek isterdin?",
+          placeholder: "Bir şehir veya ülke yaz..."
+        },
+        {
+          id: 10,
+          type: "choice",
+          text: "Hayvanlarla aran nasıl, hangisini daha çok seversin?",
+          options: ["Kedi", "Köpek", "İkisi de çok tatlı", "Uzaktan sevmeyi tercih ederim"]
+        },
+        {
+          id: 11,
+          type: "text",
+          text: "Kafan dağılsın istediğinde ilk yaptığın şey nedir?",
+          placeholder: "Örn: yürüyüş yapmak, müzik açmak, uyumak..."
+        },
+        {
+          id: 12,
+          type: "choice",
+          text: "Sosyal ortamda kendini aşağıdakilerden hangisine daha yakın görürsün?",
+          options: ["Konuşmayı başlatan, enerjik", "Daha sakin, iyi bir dinleyici", "Ortamına göre değişen biri"]
+        },
+        {
+          id: 13,
+          type: "text",
+          text: "Bir insanda ilk fark ettiğin ve en çok değer verdiğin özellik nedir?",
+          placeholder: "Kısaca anlatabilirsin..."
+        },
+        {
+          id: 14,
+          type: "choice",
+          text: "Aşağıdaki renk tonlarından hangisi sana daha çok hitap ediyor?",
+          options: ["Siyah / Beyaz / Gri (minimal)", "Mavi / Turkuaz / Yeşil (ferah)", "Pembe / Mor / Lila (yumuşak)", "Kırmızı / Turuncu / Sarı (enerjik)"]
+        },
+        {
+          id: 15,
+          type: "text",
+          text: "Seni en çabuk güldüren veya modunu anında yükselten şey nedir?",
+          placeholder: "Cevabını buraya yaz..."
+        },
+        {
+          id: 16,
+          type: "choice",
+          text: "İletişim tarzın daha çok hangisi?",
+          options: ["Mesajlaşmayı severim", "Sesli mesaj daha pratik", "Aramayı / konuşmayı tercih ederim", "Yüz yüze sohbet en iyisi"]
+        },
+        {
+          id: 17,
+          type: "text",
+          text: "Boş zamanlarında uğraşmaktan keyif aldığın hobilerin neler?",
+          placeholder: "Örn: oyun, çizim, spor, kitap, fotoğraf..."
+        },
+        {
+          id: 18,
+          type: "choice",
+          text: "Bir süper gücün olsa aşağıdakilerden hangisini isterdin?",
+          options: ["Işınlanmak", "Zamanı durdurmak", "Zihin okumak", "Görünmez olmak"]
+        },
+        {
+          id: 19,
+          type: "text",
+          text: "Yakın zamanda gerçekleştirmek istediğin bir hedefin veya hayalin var mı?",
+          placeholder: "İstediğin kadar yazabilirsin..."
+        },
+        {
+          id: 20,
+          type: "choice",
+          text: "Film türü olarak aşağıdakilerden hangisi seni daha çok çeker?",
+          options: ["Komedi", "Bilim kurgu / Fantastik", "Aksiyon / Gerilim", "Dram / Romantik"]
+        },
+        {
+          id: 21,
+          type: "text",
+          text: "Kendini sadece 3 kelimeyle anlatacak olsan hangi kelimeleri seçerdin?",
+          placeholder: "Örn: sakin, meraklı, dürüst"
+        },
+        {
+          id: 22,
+          type: "text",
+          text: "Son olarak, bana sormak veya eklemek istediğin bir şey var mı?",
+          placeholder: "İstediğini yazabilirsin..."
+        }
+      ];
+
+      // DOM
+      const welcomeScreen = document.getElementById("welcome-screen");
+      const quizScreen = document.getElementById("quiz-screen");
+      const summaryScreen = document.getElementById("summary-screen");
+
+      const respondentNameEl = document.getElementById("respondent-name");
+      const startBtn = document.getElementById("start-btn");
+      const viewSavedBtn = document.getElementById("view-saved-btn");
+      const themeBtn = document.getElementById("theme-btn");
+
+      const progressLabelEl = document.getElementById("progress-label");
+      const progressPctEl = document.getElementById("progress-pct");
+      const progressFillEl = document.getElementById("progress-fill");
+      const qBadgeEl = document.getElementById("q-badge");
+      const qTextEl = document.getElementById("q-text");
+      const choiceAreaEl = document.getElementById("choice-area");
+      const optionsGridEl = document.getElementById("options-grid");
+      const choiceNoteEl = document.getElementById("choice-note");
+      const textAreaEl = document.getElementById("text-area");
+      const textAnswerEl = document.getElementById("text-answer");
+      const qErrorEl = document.getElementById("q-error");
+      const prevBtn = document.getElementById("prev-btn");
+      const nextBtn = document.getElementById("next-btn");
+
+      const sharedBannerEl = document.getElementById("shared-banner");
+      const savedBadgeEl = document.getElementById("saved-badge");
+      const summaryTitleEl = document.getElementById("summary-title");
+      const summaryMetaEl = document.getElementById("summary-meta");
+      const answersListEl = document.getElementById("answers-list");
+      const copyLinkBtn = document.getElementById("copy-link-btn");
+      const copyTextBtn = document.getElementById("copy-text-btn");
+      const nativeShareBtn = document.getElementById("native-share-btn");
+      const downloadBtn = document.getElementById("download-btn");
+      const retakeBtn = document.getElementById("retake-btn");
+      const toastEl = document.getElementById("toast");
+
+      let currentIdx = 0;
+      let state = {
+        name: "",
+        completedAt: null,
+        answers: {} // { [questionId]: { value: string, note?: string } }
+      };
+      let isViewingShared = false;
+
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2400);
+      }
+
+      // Tema
+      function loadTheme() {
+        try {
+          return localStorage.getItem(THEME_KEY) === "dark";
+        } catch {
+          return false;
+        }
+      }
+      function applyTheme(dark) {
+        document.body.classList.toggle("dark", dark);
+        themeBtn.textContent = dark ? "☀️" : "🌙";
+      }
+      themeBtn.addEventListener("click", () => {
+        const nextDark = !document.body.classList.contains("dark");
+        applyTheme(nextDark);
+        try {
+          localStorage.setItem(THEME_KEY, nextDark ? "dark" : "light");
+        } catch {
+          // ignore
+        }
+      });
+
+      // Base64 UTF-8 yardımcıları (sunucusuz URL paylaşımı için)
+      function encodePayload(obj) {
+        const json = JSON.stringify(obj);
+        const bytes = new TextEncoder().encode(json);
+        let bin = "";
+        for (const b of bytes) bin += String.fromCharCode(b);
+        return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      }
+
+      function decodePayload(str) {
+        const b64 = str.replace(/-/g, "+").replace(/_/g, "/");
+        const padded = b64 + "===".slice((b64.length + 3) % 4);
+        const bin = atob(padded);
+        const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+        return JSON.parse(new TextDecoder().decode(bytes));
+      }
+
+      function saveLocal() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch {
+          // ignore
+        }
+      }
+
+      function loadLocal() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object" && parsed.answers) return parsed;
+        } catch {
+          // ignore
+        }
+        return null;
+      }
+
+      function showScreen(screen) {
+        welcomeScreen.classList.toggle("hidden", screen !== "welcome");
+        quizScreen.classList.toggle("hidden", screen !== "quiz");
+        summaryScreen.classList.toggle("hidden", screen !== "summary");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      function renderQuestion() {
+        const q = QUESTIONS[currentIdx];
+        const total = QUESTIONS.length;
+        const pct = Math.round(((currentIdx + 1) / total) * 100);
+
+        progressLabelEl.textContent = `Soru ${currentIdx + 1} / ${total}`;
+        progressPctEl.textContent = `%${pct}`;
+        progressFillEl.style.width = `${pct}%`;
+
+        qBadgeEl.textContent = q.type === "choice" ? "Çoktan Seçmeli" : "Yazılı Cevap";
+        qTextEl.textContent = q.text;
+        qErrorEl.textContent = "";
+
+        const saved = state.answers[q.id] || { value: "", note: "" };
+
+        if (q.type === "choice") {
+          choiceAreaEl.classList.remove("hidden");
+          textAreaEl.classList.add("hidden");
+          optionsGridEl.innerHTML = "";
+
+          q.options.forEach((opt) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "option-btn" + (saved.value === opt ? " selected" : "");
+            const span = document.createElement("span");
+            span.textContent = opt;
+            const check = document.createElement("span");
+            check.className = "option-check";
+            check.textContent = saved.value === opt ? "✓" : "";
+            btn.appendChild(span);
+            btn.appendChild(check);
+
+            btn.addEventListener("click", () => {
+              state.answers[q.id] = { value: opt, note: choiceNoteEl.value.trim() };
+              saveLocal();
+              Array.from(optionsGridEl.children).forEach((el) => {
+                el.classList.remove("selected");
+                el.querySelector(".option-check").textContent = "";
+              });
+              btn.classList.add("selected");
+              check.textContent = "✓";
+              qErrorEl.textContent = "";
+            });
+
+            optionsGridEl.appendChild(btn);
+          });
+
+          choiceNoteEl.value = saved.note || "";
+        } else {
+          choiceAreaEl.classList.add("hidden");
+          textAreaEl.classList.remove("hidden");
+          textAnswerEl.placeholder = q.placeholder || "Cevabını buraya yaz...";
+          textAnswerEl.value = saved.value || "";
+          setTimeout(() => textAnswerEl.focus({ preventScroll: true }), 40);
+        }
+
+        prevBtn.disabled = currentIdx === 0;
+        nextBtn.textContent = currentIdx === total - 1 ? "Testi Bitir & Kaydet ✓" : "Devam Et →";
+      }
+
+      function persistCurrentInput() {
+        const q = QUESTIONS[currentIdx];
+        if (q.type === "choice") {
+          const prev = state.answers[q.id] || { value: "", note: "" };
+          state.answers[q.id] = { value: prev.value || "", note: choiceNoteEl.value.trim() };
+        } else {
+          state.answers[q.id] = { value: textAnswerEl.value.trim(), note: "" };
+        }
+        saveLocal();
+      }
+
+      function validateCurrent() {
+        const q = QUESTIONS[currentIdx];
+        const ans = state.answers[q.id] || { value: "", note: "" };
+        if (q.type === "choice") {
+          if (!ans.value && !ans.note) {
+            qErrorEl.textContent = "Lütfen bir seçenek işaretle veya altına cevabını yaz.";
+            return false;
+          }
+        } else {
+          if (!ans.value) {
+            qErrorEl.textContent = "Lütfen bu soruya kısa da olsa bir cevap yaz.";
+            return false;
+          }
+        }
+        qErrorEl.textContent = "";
+        return true;
+      }
+
+      function buildShareUrl() {
+        const compact = {
+          n: state.name || "",
+          d: state.completedAt || new Date().toISOString(),
+          a: QUESTIONS.map((q) => {
+            const ans = state.answers[q.id] || { value: "", note: "" };
+            return ans.note ? [ans.value, ans.note] : ans.value;
+          })
+        };
+        const encoded = encodePayload(compact);
+        const base = window.location.href.split("#")[0];
+        return `${base}#cevaplar=${encoded}`;
+      }
+
+      function buildPlainText() {
+        const who = state.name ? state.name : "İsimsiz";
+        const dateStr = state.completedAt
+          ? new Date(state.completedAt).toLocaleString("tr-TR")
+          : new Date().toLocaleString("tr-TR");
+        const lines = [
+          `Beni Tanı — 22 Soru Cevapları`,
+          `Kişi: ${who}`,
+          `Tarih: ${dateStr}`,
+          `-----------------------------`
+        ];
+        QUESTIONS.forEach((q, idx) => {
+          const ans = state.answers[q.id] || { value: "", note: "" };
+          const val = ans.value || "(Boş bırakıldı)";
+          lines.push(`${idx + 1}. ${q.text}`);
+          lines.push(`   Cevap: ${val}${ans.note ? ` (${ans.note})` : ""}`);
+        });
+        return lines.join("\n");
+      }
+
+      function renderSummary() {
+        const who = state.name ? state.name : "Cevapların";
+        summaryTitleEl.textContent = state.name ? `${who} — Cevaplar Kaydedildi!` : "Teşekkürler! Cevaplar Kaydedildi";
+
+        const answeredCount = QUESTIONS.filter((q) => {
+          const a = state.answers[q.id];
+          return a && (a.value || a.note);
+        }).length;
+
+        const dateText = state.completedAt ? new Date(state.completedAt).toLocaleString("tr-TR") : "";
+        summaryMetaEl.textContent = `${answeredCount} / ${QUESTIONS.length} soru cevaplandı${dateText ? ` • ${dateText}` : ""}`;
+
+        sharedBannerEl.classList.toggle("hidden", !isViewingShared);
+        savedBadgeEl.textContent = isViewingShared
+          ? "🔗 Paylaşılan sonuç görüntüleniyor"
+          : "✓ Cevaplar bu cihazda otomatik kaydedildi";
+
+        answersListEl.innerHTML = "";
+        QUESTIONS.forEach((q, idx) => {
+          const ans = state.answers[q.id] || { value: "", note: "" };
+          const item = document.createElement("div");
+          item.className = "answer-item";
+
+          const qDiv = document.createElement("div");
+          qDiv.className = "answer-q";
+          qDiv.textContent = `${idx + 1}. ${q.text}`;
+
+          const aDiv = document.createElement("div");
+          aDiv.className = "answer-a";
+          aDiv.textContent = ans.value || ans.note || "—";
+
+          item.appendChild(qDiv);
+          item.appendChild(aDiv);
+
+          if (ans.value && ans.note) {
+            const nDiv = document.createElement("div");
+            nDiv.className = "answer-note";
+            nDiv.textContent = `Not: ${ans.note}`;
+            item.appendChild(nDiv);
+          }
+
+          answersListEl.appendChild(item);
+        });
+
+        showScreen("summary");
+      }
+
+      async function copyText(str, okMessage) {
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(str);
+          } else {
+            const ta = document.createElement("textarea");
+            ta.value = str;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+          }
+          showToast(okMessage);
+        } catch {
+          showToast("Kopyalanamadı, manuel kopyalayabilirsiniz.");
+        }
+      }
+
+      // Olaylar
+      startBtn.addEventListener("click", () => {
+        isViewingShared = false;
+        const name = respondentNameEl.value.trim();
+        state = { name, completedAt: null, answers: {} };
+        saveLocal();
+        currentIdx = 0;
+        renderQuestion();
+        showScreen("quiz");
+      });
+
+      viewSavedBtn.addEventListener("click", () => {
+        const saved = loadLocal();
+        if (!saved) return;
+        isViewingShared = false;
+        state = saved;
+        renderSummary();
+      });
+
+      prevBtn.addEventListener("click", () => {
+        persistCurrentInput();
+        if (currentIdx > 0) {
+          currentIdx--;
+          renderQuestion();
+        }
+      });
+
+      nextBtn.addEventListener("click", () => {
+        persistCurrentInput();
+        if (!validateCurrent()) return;
+
+        if (currentIdx < QUESTIONS.length - 1) {
+          currentIdx++;
+          renderQuestion();
+        } else {
+          state.completedAt = new Date().toISOString();
+          isViewingShared = false;
+          saveLocal();
+          renderSummary();
+          showToast("Tüm cevaplar kaydedildi! 🎉");
+        }
+      });
+
+      textAnswerEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          nextBtn.click();
+        }
+      });
+
+      copyLinkBtn.addEventListener("click", () => {
+        const url = buildShareUrl();
+        copyText(url, "Sonuç bağlantısı kopyalandı! 🔗");
+      });
+
+      copyTextBtn.addEventListener("click", () => {
+        copyText(buildPlainText(), "Tüm cevaplar kopyalandı! 📋");
+      });
+
+      nativeShareBtn.addEventListener("click", async () => {
+        const url = buildShareUrl();
+        const text = `${state.name ? state.name + " kişisinin" : ""} 22 soruluk tanışma testi cevapları:`;
+        if (navigator.share) {
+          try {
+            await navigator.share({ title: "Beni Tanı — 22 Soru", text, url });
+            return;
+          } catch {
+            // Kullanıcı iptal ettiyse sessizce geç
+          }
+        }
+        copyText(url, "Bağlantı kopyalandı (WhatsApp'a yapıştırabilirsin)!");
+      });
+
+      downloadBtn.addEventListener("click", () => {
+        const blob = new Blob([buildPlainText()], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        const safeName = (state.name || "cevaplar").toLowerCase().replace(/[^a-z0-9ğüşıöç]+/gi, "-");
+        a.href = url;
+        a.download = `beni-tani-${safeName}.txt`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast("TXT dosyası indirildi 💾");
+      });
+
+      retakeBtn.addEventListener("click", () => {
+        isViewingShared = false;
+        history.replaceState(null, "", window.location.pathname + window.location.search);
+        respondentNameEl.value = "";
+        const saved = loadLocal();
+        viewSavedBtn.classList.toggle("hidden", !(saved && saved.completedAt));
+        showScreen("welcome");
+      });
+
+      // Sayfa yüklenince kontrol: URL'de paylaşılan cevaplar var mı?
+      function init() {
+        applyTheme(loadTheme());
+
+        const hash = window.location.hash || "";
+        if (hash.startsWith("#cevaplar=")) {
+          try {
+            const payload = decodePayload(hash.slice("#cevaplar=".length));
+            if (payload && Array.isArray(payload.a)) {
+              const restored = {};
+              QUESTIONS.forEach((q, idx) => {
+                const entry = payload.a[idx];
+                if (Array.isArray(entry)) {
+                  restored[q.id] = { value: String(entry[0] || ""), note: String(entry[1] || "") };
+                } else {
+                  restored[q.id] = { value: String(entry || ""), note: "" };
+                }
+              });
+              state = {
+                name: String(payload.n || ""),
+                completedAt: payload.d || null,
+                answers: restored
+              };
+              isViewingShared = true;
+              renderSummary();
+              return;
+            }
+          } catch {
+            // Bozuk hash ise normal başla
+          }
+        }
+
+        const saved = loadLocal();
+        if (saved && saved.completedAt) {
+          viewSavedBtn.classList.remove("hidden");
+        }
+        showScreen("welcome");
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>

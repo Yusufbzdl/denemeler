@@ -574,31 +574,43 @@
 
   <script>
     (() => {
-      const STORAGE_KEY = "beni_tani_dinamik_v3";
+      const STORAGE_KEY = "beni_tani_arastirma_v4";
       const THEME_KEY = "beni_tani_theme_v1";
 
-      // Cevaba göre dallanan / kişiye özel soru bankası
+      // İnternet araştırmasına dayalı 4 aşamalı, cevaba göre dallanan soru bankası
       const QUESTIONS = [
+        // --- AŞAMA 1: BUZ KIRICI (Hafif ve Samimi Başlangıç) ---
+        {
+          id: "smile_this_week",
+          stage: "Buz Kırıcı",
+          type: "text",
+          text: "Bu hafta seni en çok gülümseten küçük şey neydi?",
+          placeholder: "Küçük de olsa aklına ilk geleni yazabilirsin..."
+        },
         {
           id: "day_rhythm",
+          stage: "Buz Kırıcı",
           type: "choice",
-          text: "Aşağıdakilerden hangisini daha çok seversin?",
-          options: ["Sabah erken uyanıp güne başlamayı", "Gece geç saatlere kadar uyanık kalmayı", "İkisi de ruh halime göre değişir"]
+          text: "Sabah insanı mısın, yoksa gece canlanan bir gece kuşu mu?",
+          options: ["Sabah erken uyanıp güne başlamayı severim", "Gece geç saatlerde daha enerjik olurum", "İkisi de ruh halime göre değişir"]
         },
         {
           id: "music",
+          stage: "Buz Kırıcı",
           type: "text",
-          text: "Ne tarz müzik seversin? Favori şarkını veya sanatçını yazar mısın?",
+          text: "Son zamanlarda tekrar tekrar dinlediğin şarkı veya en sevdiğin müzik tarzı nedir?",
           placeholder: "Örn: Türkçe pop, rock, akustik, rap, lo-fi..."
         },
         {
           id: "weekend",
+          stage: "Buz Kırıcı",
           type: "choice",
-          text: "Boş bir hafta sonunda aşağıdakilerden hangisini tercih edersin?",
+          text: "Yapmak zorunda olduğun hiçbir işin olmadığı ideal bir hafta sonu nasıl geçer?",
           options: ["Evde film/dizi ve dinlenme", "Dışarıda arkadaşlarla buluşma", "Yeni yerler keşfetme / gezme", "Spor veya hobiyle uğraşma"]
         },
         {
           id: "weekend_followup",
+          stage: "Buz Kırıcı",
           type: "text",
           isBranch: true,
           when: (ans) => Boolean(ans.weekend?.value),
@@ -613,12 +625,14 @@
         },
         {
           id: "drink",
+          stage: "Buz Kırıcı",
           type: "choice",
           text: "İçecek olarak aşağıdakilerden hangisi vazgeçilmezin?",
           options: ["Kahve", "Çay", "Soğuk içecekler / limonata / soda", "Sıcak çikolata / bitki çayı"]
         },
         {
           id: "drink_followup",
+          stage: "Buz Kırıcı",
           type: "text",
           isBranch: true,
           when: (ans) => Boolean(ans.drink?.value),
@@ -631,61 +645,72 @@
           placeholder: "Cevabını buraya yaz..."
         },
         {
-          id: "food",
+          id: "travel_style",
+          stage: "Buz Kırıcı",
+          type: "choice",
+          text: "Tatilde aşağıdakilerden hangisi tam seni anlatır?",
+          options: ["Her şeyi önceden planlayanlardanım", "Tamamen akışına bırakanlardanım", "Ana hatları planlar, gerisini akışına bırakırım"]
+        },
+        {
+          id: "favorite_food",
+          stage: "Buz Kırıcı",
           type: "text",
-          text: "En sevdiğin yemek veya asla hayır diyemeyeceğin tatlı nedir?",
+          text: "Hayatın boyunca bıkmadan yiyebileceğin tek yemek veya tatlı hangisi olurdu?",
           placeholder: "Cevabını buraya yaz..."
         },
+
+        // --- AŞAMA 2: MERAK UYANDIRANLAR (Karakter & İlgi Alanları) ---
         {
-          id: "season",
-          type: "choice",
-          text: "Mevsim olarak hangisinde kendini daha mutlu hissedersin?",
-          options: ["İlkbahar (ılık ve çiçekli)", "Yaz (güneş ve deniz)", "Sonbahar (yağmur ve serinlik)", "Kış (kar ve battaniye)"]
-        },
-        {
-          id: "movie",
+          id: "talk_for_hours",
+          stage: "Seni Tanıyalım",
           type: "text",
-          text: "Hayatında izlediğin ve herkese önereceğin film veya dizi hangisi?",
-          placeholder: "Birkaç tane yazabilirsin..."
+          text: "Hangi konuda saatlerce hiç sıkılmadan konuşabilirsin?",
+          placeholder: "Bir dizi, hobi, tarih, psikoloji, müzik, seyahat..."
         },
         {
-          id: "vacation",
-          type: "choice",
-          text: "Tatil planı yapsan aşağıdakilerden hangisini seçersin?",
-          options: ["Deniz, kum, güneş", "Dağ, doğa ve huzur", "Tarihi / kültürel şehir turu", "Büyük bir şehirde gezme ve alışveriş"]
-        },
-        {
-          id: "dream_place",
+          id: "unpopular_opinion",
+          stage: "Seni Tanıyalım",
           type: "text",
-          text: "Şu an aniden uçak biletin olsa ilk nereye gitmek isterdin?",
-          placeholder: "Bir şehir veya ülke yaz..."
+          text: "Herkesin çok sevdiği ama senin bir türlü ısınamadığın bir şey var mı?",
+          placeholder: "Bir yemek, dizi, moda, popüler bir alışkanlık..."
+        },
+        {
+          id: "learn_hobby",
+          stage: "Seni Tanıyalım",
+          type: "text",
+          text: "Öğrenmeyi çok istediğin ama henüz fırsat bulamadığın bir hobi veya yetenek var mı?",
+          placeholder: "Örn: enstrüman çalmak, yabancı dil, resim, fotoğrafçılık..."
         },
         {
           id: "animals",
+          stage: "Seni Tanıyalım",
           type: "choice",
           text: "Hayvanlarla aran nasıl, hangisini daha çok seversin?",
           options: ["Kedi", "Köpek", "İkisi de çok tatlı", "Uzaktan sevmeyi tercih ederim"]
         },
         {
           id: "animals_followup",
+          stage: "Seni Tanıyalım",
           type: "text",
           isBranch: true,
           when: (ans) => Boolean(ans.animals?.value),
           text: (ans) => {
             const v = ans.animals?.value || "";
-            if (v === "Uzaktan sevmeyi tercih ederim") return "Peki gün içinde seni anında gülümseten küçük bir şey nedir?";
-            return "Evcil hayvanın var mı ya da olmasını ister miydin? Adı / en sevdiğin özelliği nedir?";
+            if (v === "Uzaktan sevmeyi tercih ederim") return "Çocukken büyüyünce ne olmayı hayal ederdin? Şu anki hâlinle bir bağı var mı?";
+            return "Evcil hayvanın var mı ya da olmasını ister miydin? Adı / en tatlı özelliği nedir?";
           },
           placeholder: "Cevabını buraya yaz..."
         },
         {
           id: "social_style",
+          stage: "Seni Tanıyalım",
           type: "choice",
           text: "Sosyal bir ortamda kendini aşağıdakilerden hangisine daha yakın görürsün?",
           options: ["Konuşmayı başlatan, enerjik", "Daha sakin, iyi bir dinleyici", "Ortamına göre değişen biri"]
         },
         {
           id: "social_followup",
+          stage: "Seni Tanıyalım",
           type: "text",
           isBranch: true,
           when: (ans) => Boolean(ans.social_style?.value),
@@ -699,62 +724,76 @@
         },
         {
           id: "communication",
+          stage: "Seni Tanıyalım",
           type: "choice",
           text: "İletişim tarzın daha çok hangisi?",
           options: ["Mesajlaşmayı severim", "Sesli mesaj daha pratik", "Aramayı / konuşmayı tercih ederim", "Yüz yüze sohbet en iyisi"]
         },
+
+        // --- AŞAMA 3: İÇ DÜNYA, STRES VE SINIRLAR ("Ayna" Sorular) ---
+        {
+          id: "stress_need",
+          stage: "İç Dünya",
+          type: "choice",
+          text: "Zor, stresli veya yorucu bir günün sonunda kendini iyi hissetmek için neye ihtiyaç duyarsın?",
+          options: ["Biraz yalnız kalıp kafa dinlemeye", "Güvendiğim biriyle konuşup dertleşmeye", "Müzik, yürüyüş veya sevdiğim bir filme", "Uyuyup ertesi güne yenilenerek uyanmaya"]
+        },
         {
           id: "conflict_style",
+          stage: "İç Dünya",
           type: "choice",
           text: "Bir kırgınlık veya anlaşmazlık olduğunda genelde nasıl davranırsın?",
           options: ["Hemen konuşup çözmek isterim", "Biraz sakinleşip sonra konuşurum", "Belli etmemeye çalışır, içime atarım"]
         },
         {
-          id: "gesture",
+          id: "pet_peeve",
+          stage: "İç Dünya",
+          type: "text",
+          text: "İnsanlarda en çok tahammül edemediğin, seni çabuk soğutan davranış nedir?",
+          placeholder: "Örn: yalan, saygısızlık, dinlememek..."
+        },
+        {
+          id: "best_advice",
+          stage: "İç Dünya",
+          type: "text",
+          text: "Bugüne kadar birinden aldığın en iyi tavsiye neydi?",
+          placeholder: "Aklında kalan bir söz veya ders varsa yazabilirsin..."
+        },
+        {
+          id: "love_language",
+          stage: "Değerler & Bağ",
           type: "choice",
-          text: "Küçük bir jest seni mutlu edecek olsa aşağıdakilerden hangisi en çok hoşuna gider?",
-          options: ["Güzel bir çiçek", "Düşünceli ve içten bir mesaj", "En sevdiğim kahve veya tatlı sürprizi", "Güzel bir yürüyüş / birlikte vakit geçirmek"]
+          text: "Sevildiğini ve değer gördüğünü en çok hangi hareketle hissedersin?",
+          options: ["Güzel ve içten sözler / mesajlarla", "Birlikte kaliteli zaman geçirmekle", "Küçük, düşünceli sürprizlerle (çiçek, kahve vb.)", "Zor anımda yanımda olup destek olmasıyla"]
         },
         {
-          id: "value_in_people",
+          id: "friends_three_words",
+          stage: "İç Dünya",
           type: "text",
-          text: "Bir insanda ilk fark ettiğin ve en çok değer verdiğin özellik nedir?",
-          placeholder: "Örn: dürüstlük, nezaket, mizah, saygı..."
+          text: "En yakın arkadaşların seni üç kelimeyle anlatacak olsa hangi kelimeleri seçerdi?",
+          placeholder: "Örn: sakin, güvenilir, eğlenceli"
         },
-        {
-          id: "ideal_day",
-          type: "text",
-          text: "Bir günlüğüne tüm sorumlulukları bırakabilsen o günü baştan sona nasıl geçirirdin?",
-          placeholder: "Hayalindeki günü kısaca anlat..."
-        },
-        {
-          id: "night_thought",
-          type: "text",
-          text: "Gece uyumadan önce aklına en çok ne gelir ya da ne düşünürsün?",
-          placeholder: "İstediğin kadar kısa veya uzun yazabilirsin..."
-        },
-        {
-          id: "hidden_trait",
-          type: "text",
-          text: "İnsanların seni tanıdıkça en çok şaşırdığı veya seni sen yapan bir özelliğin nedir?",
-          placeholder: "Cevabını buraya yaz..."
-        },
+
+        // --- AŞAMA 4: İLİŞKİ DİNAMİKLERİ VE GELECEK (Cevaba Göre Nazik Dallanma) ---
         {
           id: "has_someone",
+          stage: "Değerler & Bağ",
           type: "choice",
           text: "Nazikçe sormamda sakınca yoksa, şu an hayatında özel biri var mı?",
           options: ["Hayır, şu an hayatımda biri yok", "Evet, hayatımda biri var", "Henüz net değil / karışık", "Şimdilik bu soruyu geçmek isterim"]
         },
         {
           id: "taken_polite",
+          stage: "Değerler & Bağ",
           type: "text",
           isBranch: true,
           when: (ans) => ans.has_someone?.value === "Evet, hayatımda biri var",
-          text: "Ne güzel, mutluluklar dilerim 😊 Genel olarak güzel bir sohbet ve arkadaşlık ortamında senin için en önemli şey nedir?",
+          text: "Ne güzel, mutluluklar dilerim 😊 Genel olarak güzel bir sohbet ve arkadaşlıkta senin için en önemli şey nedir?",
           placeholder: "Kısaca yazabilirsin..."
         },
         {
           id: "relationship_view",
+          stage: "Değerler & Bağ",
           type: "choice",
           isBranch: true,
           when: (ans) => {
@@ -766,17 +805,31 @@
         },
         {
           id: "relationship_must",
+          stage: "Değerler & Bağ",
           type: "text",
           isBranch: true,
           when: (ans) => {
             const v = ans.relationship_view?.value || "";
             return v.includes("ciddi") || v.includes("akışına");
           },
-          text: "Bir ilişkide veya biriyle yakınlık kurarken senin için olmazsa olmaz nedir?",
-          placeholder: "Örn: güven, saygı, ilgi, anlayış, sadakat..."
+          text: "Bir ilişkide senin için kırmızı çizgim dediğin, asla taviz vermeyeceğin şey nedir?",
+          placeholder: "Örn: güven, saygı, dürüstlük, ilgi, sadakat..."
+        },
+        {
+          id: "personal_space",
+          stage: "Değerler & Bağ",
+          type: "choice",
+          isBranch: true,
+          when: (ans) => {
+            const v = ans.relationship_view?.value || "";
+            return v.includes("ciddi") || v.includes("akışına");
+          },
+          text: "Bir ilişki içinde kendi alanına (arkadaşlarına, yalnız kalmaya, hobilerine) duyduğun ihtiyacı nasıl dengelersin?",
+          options: ["Belli aralıklarla kendi alanıma mutlaka ihtiyaç duyarım", "Mümkün olduğunca çoğu şeyi birlikte yapmayı severim", "İkisinin dengesi kolayca kurulabilir"]
         },
         {
           id: "first_date",
+          stage: "Değerler & Bağ",
           type: "choice",
           isBranch: true,
           when: (ans) => {
@@ -787,21 +840,17 @@
           options: ["Sakin bir kafede uzun sohbet", "Sahil veya parkta güzel bir yürüyüş", "Güzel bir yemek ve tatlı", "Eğlenceli bir aktivite (sergi, bowling, sinema vb.)"]
         },
         {
-          id: "likes_dislikes",
+          id: "future_vision",
+          stage: "Gelecek",
           type: "text",
-          text: "Nelerden özellikle hoşlanırsın ya da kesinlikle sevmediğin bir şey var mı?",
-          placeholder: "Sevdiğin renkler, çiçekler, kokular veya kırmızı çizgilerin..."
-        },
-        {
-          id: "three_words",
-          type: "text",
-          text: "Kendini sadece 3 kelimeyle anlatacak olsan hangi kelimeleri seçerdin?",
-          placeholder: "Örn: sakin, meraklı, dürüst"
+          text: "Gelecekte (örneğin 5 yıl sonra) kendini nerede, nasıl bir hayatın içinde hayal ediyorsun?",
+          placeholder: "Kısaca hayalindeki hayatı anlatabilirsin..."
         },
         {
           id: "final_note",
+          stage: "Gelecek",
           type: "text",
-          text: "Son olarak, bana sormak veya eklemek istediğin bir şey var mı?",
+          text: "Son olarak, bana sormak istediğin veya eklemek istediğin bir şey var mı?",
           placeholder: "İstediğini yazabilirsin..."
         }
       ];
@@ -926,7 +975,7 @@
         progressPctEl.textContent = `%${pct}`;
         progressFillEl.style.width = `${pct}%`;
 
-        qBadgeEl.textContent = q.type === "choice" ? "Çoktan Seçmeli" : "Yazılı Cevap";
+        qBadgeEl.textContent = `${q.stage ? q.stage + " • " : ""}${q.type === "choice" ? "Seçenekli" : "Yazılı"}`;
         qBranchBadgeEl.classList.toggle("hidden", !q.isBranch);
         qTextEl.textContent = resolveQuestionText(q);
         qErrorEl.textContent = "";

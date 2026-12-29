@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Beni Tanı — 24 Soruluk Tanışma Testi</title>
+  <title>Beni Tanı — Kişiye Özel Tanışma Testi</title>
   <style>
     :root {
       --bg-1: #eef2ff;
@@ -43,14 +43,8 @@
       --shadow: 0 20px 52px rgba(0, 0, 0, 0.48);
     }
 
-    * {
-      box-sizing: border-box;
-    }
-
-    html, body {
-      margin: 0;
-      min-height: 100%;
-    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
 
     body {
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -80,12 +74,6 @@
       gap: 10px;
     }
 
-    .brand {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-
     .brand h1 {
       margin: 0;
       font-size: 1.25rem;
@@ -97,11 +85,6 @@
       font-size: 0.78rem;
       color: var(--subtle);
       font-weight: 500;
-    }
-
-    .top-actions {
-      display: flex;
-      gap: 6px;
     }
 
     .icon-btn {
@@ -120,10 +103,6 @@
       -webkit-backdrop-filter: blur(12px);
     }
 
-    .icon-btn:active {
-      transform: scale(0.95);
-    }
-
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -140,15 +119,9 @@
       to { opacity: 1; transform: translateY(0); }
     }
 
-    .hidden {
-      display: none !important;
-    }
+    .hidden { display: none !important; }
 
-    /* Başlangıç ekranı */
-    .welcome-emoji {
-      font-size: 2.6rem;
-      margin-bottom: 10px;
-    }
+    .welcome-emoji { font-size: 2.6rem; margin-bottom: 10px; }
 
     .welcome-title {
       margin: 0 0 8px;
@@ -178,8 +151,7 @@
       color: var(--muted);
     }
 
-    input[type="text"],
-    textarea {
+    input[type="text"], textarea {
       width: 100%;
       font-family: inherit;
       font-size: 1rem;
@@ -198,8 +170,7 @@
       line-height: 1.45;
     }
 
-    input[type="text"]:focus,
-    textarea:focus {
+    input[type="text"]:focus, textarea:focus {
       border-color: var(--accent);
       box-shadow: 0 0 0 3px var(--accent-soft);
     }
@@ -220,7 +191,6 @@
       color: var(--accent);
     }
 
-    /* İlerleme çubuğu */
     .progress-box {
       display: flex;
       flex-direction: column;
@@ -253,11 +223,17 @@
       transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    /* Soru alanı */
+    .badges-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
     .q-type-badge {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       font-size: 0.72rem;
       font-weight: 800;
       letter-spacing: 0.04em;
@@ -266,12 +242,16 @@
       background: var(--accent-soft);
       padding: 5px 11px;
       border-radius: 999px;
-      margin-bottom: 12px;
+    }
+
+    .q-type-badge.branch {
+      color: var(--ok);
+      background: var(--ok-soft);
     }
 
     .q-text {
       margin: 0 0 18px;
-      font-size: clamp(1.2rem, 4.3vw, 1.44rem);
+      font-size: clamp(1.18rem, 4.2vw, 1.42rem);
       font-weight: 800;
       line-height: 1.35;
       letter-spacing: -0.015em;
@@ -307,10 +287,6 @@
       background: var(--accent-soft);
     }
 
-    .option-btn:active {
-      transform: scale(0.985);
-    }
-
     .option-btn.selected {
       border-color: var(--accent);
       background: var(--accent-soft);
@@ -336,14 +312,8 @@
       color: #ffffff;
     }
 
-    .optional-note {
-      margin-top: 10px;
-    }
-
-    .optional-note input {
-      font-size: 0.92rem;
-      padding: 11px 13px;
-    }
+    .optional-note { margin-top: 10px; }
+    .optional-note input { font-size: 0.92rem; padding: 11px 13px; }
 
     .error-msg {
       min-height: 18px;
@@ -353,12 +323,7 @@
       margin-top: 8px;
     }
 
-    /* Butonlar */
-    .btn-row {
-      display: flex;
-      gap: 10px;
-      margin-top: 14px;
-    }
+    .btn-row { display: flex; gap: 10px; margin-top: 14px; }
 
     .btn {
       border: none;
@@ -372,17 +337,11 @@
       align-items: center;
       justify-content: center;
       gap: 8px;
-      transition: transform 0.12s, opacity 0.2s, background 0.2s;
+      transition: transform 0.12s, opacity 0.2s;
     }
 
-    .btn:active {
-      transform: scale(0.98);
-    }
-
-    .btn:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
     .btn-primary {
       flex: 1;
@@ -397,9 +356,7 @@
       border: 1.5px solid var(--border);
     }
 
-    .btn-full {
-      width: 100%;
-    }
+    .btn-full { width: 100%; }
 
     .saved-badge {
       display: inline-flex;
@@ -414,22 +371,9 @@
       margin-bottom: 10px;
     }
 
-    .summary-header {
-      margin-bottom: 16px;
-    }
-
-    .summary-header h2 {
-      margin: 0 0 6px;
-      font-size: 1.4rem;
-      font-weight: 800;
-    }
-
-    .summary-header p {
-      margin: 0;
-      font-size: 0.88rem;
-      color: var(--muted);
-      line-height: 1.45;
-    }
+    .summary-header { margin-bottom: 16px; }
+    .summary-header h2 { margin: 0 0 6px; font-size: 1.4rem; font-weight: 800; }
+    .summary-header p { margin: 0; font-size: 0.88rem; color: var(--muted); }
 
     .share-box {
       display: grid;
@@ -442,7 +386,7 @@
       display: flex;
       flex-direction: column;
       gap: 10px;
-      max-height: 440px;
+      max-height: 460px;
       overflow-y: auto;
       padding-right: 4px;
     }
@@ -459,6 +403,7 @@
       font-weight: 700;
       color: var(--subtle);
       margin-bottom: 4px;
+      line-height: 1.35;
     }
 
     .answer-a {
@@ -504,10 +449,7 @@
       white-space: nowrap;
     }
 
-    .toast.show {
-      opacity: 1;
-      transform: translate(-50%, 0);
-    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
     .footer-note {
       text-align: center;
@@ -518,13 +460,8 @@
     }
 
     @media (max-width: 420px) {
-      .card {
-        padding: 20px 16px;
-      }
-
-      .share-box {
-        grid-template-columns: 1fr;
-      }
+      .card { padding: 20px 16px; }
+      .share-box { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -535,30 +472,28 @@
     <header class="topbar">
       <div class="brand">
         <h1>Beni Tanı Testi</h1>
-        <span>24 soru • Sunucusuz • Telefonda çalışır</span>
+        <span>Cevabına göre şekillenen sorular • Telefonda çalışır</span>
       </div>
-      <div class="top-actions">
-        <button type="button" id="theme-btn" class="icon-btn" title="Temayı değiştir" aria-label="Temayı değiştir">🌙</button>
-      </div>
+      <button type="button" id="theme-btn" class="icon-btn" title="Temayı değiştir" aria-label="Temayı değiştir">🌙</button>
     </header>
 
     <!-- 1. GİRİŞ EKRANI -->
     <section id="welcome-screen" class="card">
       <div class="welcome-emoji">✨</div>
-      <h2 class="welcome-title">24 Soruda Seni Tanıyalım</h2>
+      <h2 class="welcome-title">Seni Daha Yakından Tanıyalım</h2>
       <p class="welcome-desc">
-        İster seçeneklerden işaretle, ister aşağıdaki boşluğa kendi cevabını yaz. Sorular bitince tüm cevapların otomatik olarak kaydedilir; tek bir bağlantıyla veya metin olarak kolayca paylaşabilirsin.
+        Sorular senin verdiğin cevaplara göre şekilleniyor. İster seçeneklerden işaretle, ister altına kendi cevabını yaz. Bitince her şey otomatik kaydedilir ve tek bağlantıyla paylaşılabilir.
       </p>
 
       <div class="meta-pills">
-        <span class="meta-pill">24 Soru</span>
-        <span class="meta-pill">Seçenekli + Yazılı</span>
+        <span class="meta-pill">22+ Akıllı Soru</span>
+        <span class="meta-pill">Cevaba Göre Dallanır</span>
         <span class="meta-pill">Otomatik Kayıt</span>
       </div>
 
       <div class="field">
         <label for="respondent-name">Adın veya Takma Adın (İsteğe bağlı)</label>
-        <input id="respondent-name" type="text" maxlength="40" placeholder="Örn: Ayşe, Deniz, Yusuf..." autocomplete="name" />
+        <input id="respondent-name" type="text" maxlength="40" placeholder="Örn: Elif, Zeynep, Deniz..." autocomplete="name" />
       </div>
 
       <button type="button" id="start-btn" class="btn btn-primary btn-full">Başla →</button>
@@ -571,7 +506,7 @@
     <section id="quiz-screen" class="card hidden">
       <div class="progress-box">
         <div class="progress-row">
-          <span id="progress-label">Soru 1 / 24</span>
+          <span id="progress-label">Soru 1</span>
           <span id="progress-pct">%5</span>
         </div>
         <div class="progress-track">
@@ -579,20 +514,22 @@
         </div>
       </div>
 
-      <div id="q-badge" class="q-type-badge">Çoktan Seçmeli</div>
+      <div class="badges-row">
+        <span id="q-badge" class="q-type-badge">Çoktan Seçmeli</span>
+        <span id="q-branch-badge" class="q-type-badge branch hidden">Cevabına Özel Soru</span>
+      </div>
+
       <h2 id="q-text" class="q-text">Soru yükleniyor...</h2>
 
-      <!-- Seçenekli soru alanı -->
       <div id="choice-area" class="hidden">
         <div id="options-grid" class="options-grid"></div>
         <div class="optional-note">
-          <input id="choice-note" type="text" maxlength="160" placeholder="İstersen altına kendi notunu/cevabını yazabilirsin..." />
+          <input id="choice-note" type="text" maxlength="160" placeholder="İstersen altına kendi notunu da ekleyebilirsin..." />
         </div>
       </div>
 
-      <!-- Açık uçlu yazılı cevap alanı -->
       <div id="text-area" class="hidden">
-        <textarea id="text-answer" maxlength="400" placeholder="Cevabını buraya yaz..."></textarea>
+        <textarea id="text-answer" maxlength="450" placeholder="Cevabını buraya yaz..."></textarea>
       </div>
 
       <div id="q-error" class="error-msg" aria-live="polite"></div>
@@ -613,7 +550,7 @@
 
       <div class="summary-header">
         <h2 id="summary-title">Teşekkürler! Tüm Cevaplar Hazır</h2>
-        <p id="summary-meta">24 / 24 soru cevaplandı.</p>
+        <p id="summary-meta"></p>
       </div>
 
       <div class="share-box">
@@ -631,157 +568,238 @@
     </section>
 
     <p class="footer-note">
-      Hiçbir veritabanı veya üyelik gerekmez. Cevaplar cihazında güvenle saklanır; istersen tek bağlantıyla paylaşabilirsin.
+      Hiçbir veritabanı veya üyelik gerekmez. Cevaplar cihazında saklanır; tek bağlantıyla kolayca paylaşabilirsin.
     </p>
   </main>
 
   <script>
     (() => {
-      const STORAGE_KEY = "beni_tani_24_soru_v2";
+      const STORAGE_KEY = "beni_tani_dinamik_v3";
       const THEME_KEY = "beni_tani_theme_v1";
 
-      // 24 soruluk zarif, samimi tanışma testi (seçenekli + açık uçlu yazılı)
+      // Cevaba göre dallanan / kişiye özel soru bankası
       const QUESTIONS = [
         {
-          id: 1,
+          id: "day_rhythm",
           type: "choice",
           text: "Aşağıdakilerden hangisini daha çok seversin?",
           options: ["Sabah erken uyanıp güne başlamayı", "Gece geç saatlere kadar uyanık kalmayı", "İkisi de ruh halime göre değişir"]
         },
         {
-          id: 2,
+          id: "music",
           type: "text",
           text: "Ne tarz müzik seversin? Favori şarkını veya sanatçını yazar mısın?",
           placeholder: "Örn: Türkçe pop, rock, akustik, rap, lo-fi..."
         },
         {
-          id: 3,
+          id: "weekend",
           type: "choice",
           text: "Boş bir hafta sonunda aşağıdakilerden hangisini tercih edersin?",
           options: ["Evde film/dizi ve dinlenme", "Dışarıda arkadaşlarla buluşma", "Yeni yerler keşfetme / gezme", "Spor veya hobiyle uğraşma"]
         },
         {
-          id: 4,
-          type: "choice",
-          text: "İçecek olarak aşağıdakilerden hangisi vazgeçilmezin?",
-          options: ["Kahve (Türk kahvesi / latte / filtre)", "Çay", "Soğuk içecekler / limonata / soda", "Sıcak çikolata / bitki çayı"]
+          id: "weekend_followup",
+          type: "text",
+          isBranch: true,
+          when: (ans) => Boolean(ans.weekend?.value),
+          text: (ans) => {
+            const v = ans.weekend?.value || "";
+            if (v.includes("Evde")) return "Evde geçen o keyifli günde ortamın nasıl olsun? Battaniye + çay mı, loş ışık + film mi?";
+            if (v.includes("arkadaşlarla")) return "Arkadaşlarınla buluştuğunda en çok nereye gitmeyi ve ne yapmayı seversin?";
+            if (v.includes("keşfetme")) return "En son keşfedip gerçekten çok beğendiğin yer neresiydi?";
+            return "Seni en çok mutlu eden spor veya hobi hangisi? Ne zamandır uğraşıyorsun?";
+          },
+          placeholder: "Kısaca anlatabilirsin..."
         },
         {
-          id: 5,
+          id: "drink",
+          type: "choice",
+          text: "İçecek olarak aşağıdakilerden hangisi vazgeçilmezin?",
+          options: ["Kahve", "Çay", "Soğuk içecekler / limonata / soda", "Sıcak çikolata / bitki çayı"]
+        },
+        {
+          id: "drink_followup",
+          type: "text",
+          isBranch: true,
+          when: (ans) => Boolean(ans.drink?.value),
+          text: (ans) => {
+            const v = ans.drink?.value || "";
+            if (v === "Kahve") return "Kahveni nasıl alırsın? (Türk kahvesi, sütlü latte, soğuk, sade...)";
+            if (v === "Çay") return "İnce belli bardakta demli çay mı, yoksa meyve/bitki çayı mı favorin?";
+            return "En sevdiğin içeceğin yanında ne atıştırmak hoşuna gider?";
+          },
+          placeholder: "Cevabını buraya yaz..."
+        },
+        {
+          id: "food",
           type: "text",
           text: "En sevdiğin yemek veya asla hayır diyemeyeceğin tatlı nedir?",
           placeholder: "Cevabını buraya yaz..."
         },
         {
-          id: 6,
+          id: "season",
           type: "choice",
           text: "Mevsim olarak hangisinde kendini daha mutlu hissedersin?",
           options: ["İlkbahar (ılık ve çiçekli)", "Yaz (güneş ve deniz)", "Sonbahar (yağmur ve serinlik)", "Kış (kar ve battaniye)"]
         },
         {
-          id: 7,
+          id: "movie",
           type: "text",
           text: "Hayatında izlediğin ve herkese önereceğin film veya dizi hangisi?",
           placeholder: "Birkaç tane yazabilirsin..."
         },
         {
-          id: 8,
+          id: "vacation",
           type: "choice",
           text: "Tatil planı yapsan aşağıdakilerden hangisini seçersin?",
           options: ["Deniz, kum, güneş", "Dağ, doğa ve huzur", "Tarihi / kültürel şehir turu", "Büyük bir şehirde gezme ve alışveriş"]
         },
         {
-          id: 9,
+          id: "dream_place",
           type: "text",
           text: "Şu an aniden uçak biletin olsa ilk nereye gitmek isterdin?",
           placeholder: "Bir şehir veya ülke yaz..."
         },
         {
-          id: 10,
+          id: "animals",
           type: "choice",
           text: "Hayvanlarla aran nasıl, hangisini daha çok seversin?",
           options: ["Kedi", "Köpek", "İkisi de çok tatlı", "Uzaktan sevmeyi tercih ederim"]
         },
         {
-          id: 11,
+          id: "animals_followup",
           type: "text",
-          text: "Kafan dağılsın istediğinde ilk yaptığın şey nedir?",
-          placeholder: "Örn: yürüyüş yapmak, müzik açmak, uyumak..."
+          isBranch: true,
+          when: (ans) => Boolean(ans.animals?.value),
+          text: (ans) => {
+            const v = ans.animals?.value || "";
+            if (v === "Uzaktan sevmeyi tercih ederim") return "Peki gün içinde seni anında gülümseten küçük bir şey nedir?";
+            return "Evcil hayvanın var mı ya da olmasını ister miydin? Adı / en sevdiğin özelliği nedir?";
+          },
+          placeholder: "Cevabını buraya yaz..."
         },
         {
-          id: 12,
+          id: "social_style",
           type: "choice",
-          text: "Küçük bir jest seni mutlu edecek olsa aşağıdakilerden hangisi en çok hoşuna gider?",
-          options: ["Güzel bir çiçek", "Düşünceli ve içten bir mesaj", "En sevdiğim kahve veya tatlı sürprizi", "Güzel bir yürüyüş / birlikte vakit geçirmek"]
-        },
-        {
-          id: 13,
-          type: "choice",
-          text: "Sosyal ortamda kendini aşağıdakilerden hangisine daha yakın görürsün?",
+          text: "Sosyal bir ortamda kendini aşağıdakilerden hangisine daha yakın görürsün?",
           options: ["Konuşmayı başlatan, enerjik", "Daha sakin, iyi bir dinleyici", "Ortamına göre değişen biri"]
         },
         {
-          id: 14,
+          id: "social_followup",
+          type: "text",
+          isBranch: true,
+          when: (ans) => Boolean(ans.social_style?.value),
+          text: (ans) => {
+            const v = ans.social_style?.value || "";
+            if (v.includes("enerjik")) return "Kalabalık bir ortama girdiğinde en çok nasıl insanlar dikkatini çeker?";
+            if (v.includes("dinleyici")) return "Sence en güzel ve akıcı sohbet nasıl bir ortamda olur?";
+            return "Seni en hızlı rahatlatıp kendin gibi hissettiren insan tipi nasıl biri?";
+          },
+          placeholder: "Kısaca anlatabilirsin..."
+        },
+        {
+          id: "communication",
           type: "choice",
           text: "İletişim tarzın daha çok hangisi?",
           options: ["Mesajlaşmayı severim", "Sesli mesaj daha pratik", "Aramayı / konuşmayı tercih ederim", "Yüz yüze sohbet en iyisi"]
         },
         {
-          id: 15,
-          type: "text",
-          text: "Boş zamanlarında uğraşmaktan keyif aldığın hobilerin neler?",
-          placeholder: "Örn: kitap, fotoğraf, spor, resim, dizi..."
+          id: "conflict_style",
+          type: "choice",
+          text: "Bir kırgınlık veya anlaşmazlık olduğunda genelde nasıl davranırsın?",
+          options: ["Hemen konuşup çözmek isterim", "Biraz sakinleşip sonra konuşurum", "Belli etmemeye çalışır, içime atarım"]
         },
         {
-          id: 16,
+          id: "gesture",
+          type: "choice",
+          text: "Küçük bir jest seni mutlu edecek olsa aşağıdakilerden hangisi en çok hoşuna gider?",
+          options: ["Güzel bir çiçek", "Düşünceli ve içten bir mesaj", "En sevdiğim kahve veya tatlı sürprizi", "Güzel bir yürüyüş / birlikte vakit geçirmek"]
+        },
+        {
+          id: "value_in_people",
           type: "text",
           text: "Bir insanda ilk fark ettiğin ve en çok değer verdiğin özellik nedir?",
-          placeholder: "Kısaca anlatabilirsin..."
+          placeholder: "Örn: dürüstlük, nezaket, mizah, saygı..."
         },
         {
-          id: 17,
+          id: "ideal_day",
           type: "text",
-          text: "Seni en çabuk güldüren veya modunu anında yükselten şey nedir?",
+          text: "Bir günlüğüne tüm sorumlulukları bırakabilsen o günü baştan sona nasıl geçirirdin?",
+          placeholder: "Hayalindeki günü kısaca anlat..."
+        },
+        {
+          id: "night_thought",
+          type: "text",
+          text: "Gece uyumadan önce aklına en çok ne gelir ya da ne düşünürsün?",
+          placeholder: "İstediğin kadar kısa veya uzun yazabilirsin..."
+        },
+        {
+          id: "hidden_trait",
+          type: "text",
+          text: "İnsanların seni tanıdıkça en çok şaşırdığı veya seni sen yapan bir özelliğin nedir?",
           placeholder: "Cevabını buraya yaz..."
         },
         {
-          id: 18,
-          type: "choice",
-          text: "Biriyle ilk kez buluşsan aşağıdakilerden hangisi daha çok hoşuna gider?",
-          options: ["Sakin bir kafede uzun sohbet", "Sahil veya parkta güzel bir yürüyüş", "Güzel bir yemek ve tatlı", "Eğlenceli bir aktivite (sergi, bowling, sinema vb.)"]
-        },
-        {
-          id: 19,
+          id: "has_someone",
           type: "choice",
           text: "Nazikçe sormamda sakınca yoksa, şu an hayatında özel biri var mı?",
           options: ["Hayır, şu an hayatımda biri yok", "Evet, hayatımda biri var", "Henüz net değil / karışık", "Şimdilik bu soruyu geçmek isterim"]
         },
         {
-          id: 20,
+          id: "taken_polite",
+          type: "text",
+          isBranch: true,
+          when: (ans) => ans.has_someone?.value === "Evet, hayatımda biri var",
+          text: "Ne güzel, mutluluklar dilerim 😊 Genel olarak güzel bir sohbet ve arkadaşlık ortamında senin için en önemli şey nedir?",
+          placeholder: "Kısaca yazabilirsin..."
+        },
+        {
+          id: "relationship_view",
           type: "choice",
+          isBranch: true,
+          when: (ans) => {
+            const v = ans.has_someone?.value;
+            return v === "Hayır, şu an hayatımda biri yok" || v === "Henüz net değil / karışık";
+          },
           text: "Şu an bir ilişkiye bakış açın nasıl?",
           options: ["Doğru kişiyle ciddi bir ilişki isterim", "Önce güzelce tanışıp akışına bırakmayı severim", "Şu an sadece sohbet ve arkadaşlığa açığım", "Şimdilik tek başıma daha mutluyum"]
         },
         {
-          id: 21,
+          id: "relationship_must",
           type: "text",
-          text: "Bir ilişkide veya biriyle iletişim kurarken senin için olmazsa olmaz nedir?",
-          placeholder: "Örn: saygı, güven, samimiyet, anlayış..."
+          isBranch: true,
+          when: (ans) => {
+            const v = ans.relationship_view?.value || "";
+            return v.includes("ciddi") || v.includes("akışına");
+          },
+          text: "Bir ilişkide veya biriyle yakınlık kurarken senin için olmazsa olmaz nedir?",
+          placeholder: "Örn: güven, saygı, ilgi, anlayış, sadakat..."
         },
         {
-          id: 22,
+          id: "first_date",
+          type: "choice",
+          isBranch: true,
+          when: (ans) => {
+            const v = ans.relationship_view?.value || "";
+            return v.includes("ciddi") || v.includes("akışına");
+          },
+          text: "Biriyle ilk kez buluşsan aşağıdakilerden hangisi daha çok hoşuna gider?",
+          options: ["Sakin bir kafede uzun sohbet", "Sahil veya parkta güzel bir yürüyüş", "Güzel bir yemek ve tatlı", "Eğlenceli bir aktivite (sergi, bowling, sinema vb.)"]
+        },
+        {
+          id: "likes_dislikes",
+          type: "text",
+          text: "Nelerden özellikle hoşlanırsın ya da kesinlikle sevmediğin bir şey var mı?",
+          placeholder: "Sevdiğin renkler, çiçekler, kokular veya kırmızı çizgilerin..."
+        },
+        {
+          id: "three_words",
           type: "text",
           text: "Kendini sadece 3 kelimeyle anlatacak olsan hangi kelimeleri seçerdin?",
           placeholder: "Örn: sakin, meraklı, dürüst"
         },
         {
-          id: 23,
-          type: "text",
-          text: "Nelerden özellikle hoşlanırsın ya da kesinlikle sevmediğin bir şey var mı?",
-          placeholder: "Sevdiğin renkler, çiçekler, kokular veya hoşlanmadığın şeyler..."
-        },
-        {
-          id: 24,
+          id: "final_note",
           type: "text",
           text: "Son olarak, bana sormak veya eklemek istediğin bir şey var mı?",
           placeholder: "İstediğini yazabilirsin..."
@@ -802,6 +820,7 @@
       const progressPctEl = document.getElementById("progress-pct");
       const progressFillEl = document.getElementById("progress-fill");
       const qBadgeEl = document.getElementById("q-badge");
+      const qBranchBadgeEl = document.getElementById("q-branch-badge");
       const qTextEl = document.getElementById("q-text");
       const choiceAreaEl = document.getElementById("choice-area");
       const optionsGridEl = document.getElementById("options-grid");
@@ -825,12 +844,9 @@
       const toastEl = document.getElementById("toast");
 
       let currentIdx = 0;
-      let state = {
-        name: "",
-        completedAt: null,
-        answers: {} // { [questionId]: { value: string, note?: string } }
-      };
       let isViewingShared = false;
+      let sharedEntries = null; // Paylaşılan linkten açıldığında [{q, a, n}]
+      let state = { name: "", completedAt: null, answers: {} };
 
       let toastTimer = null;
       function showToast(msg) {
@@ -842,11 +858,7 @@
 
       // Tema
       function loadTheme() {
-        try {
-          return localStorage.getItem(THEME_KEY) === "dark";
-        } catch {
-          return false;
-        }
+        try { return localStorage.getItem(THEME_KEY) === "dark"; } catch { return false; }
       }
       function applyTheme(dark) {
         document.body.classList.toggle("dark", dark);
@@ -855,17 +867,20 @@
       themeBtn.addEventListener("click", () => {
         const nextDark = !document.body.classList.contains("dark");
         applyTheme(nextDark);
-        try {
-          localStorage.setItem(THEME_KEY, nextDark ? "dark" : "light");
-        } catch {
-          // ignore
-        }
+        try { localStorage.setItem(THEME_KEY, nextDark ? "dark" : "light"); } catch {}
       });
 
-      // Base64 UTF-8 yardımcıları (sunucusuz URL paylaşımı için)
+      // Dinamik olarak aktif soru listesini hesapla
+      function getActiveQuestions() {
+        return QUESTIONS.filter((q) => (typeof q.when === "function" ? q.when(state.answers) : true));
+      }
+
+      function resolveQuestionText(q) {
+        return typeof q.text === "function" ? q.text(state.answers) : q.text;
+      }
+
       function encodePayload(obj) {
-        const json = JSON.stringify(obj);
-        const bytes = new TextEncoder().encode(json);
+        const bytes = new TextEncoder().encode(JSON.stringify(obj));
         let bin = "";
         for (const b of bytes) bin += String.fromCharCode(b);
         return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -880,11 +895,7 @@
       }
 
       function saveLocal() {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch {
-          // ignore
-        }
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
       }
 
       function loadLocal() {
@@ -893,9 +904,7 @@
           if (!raw) return null;
           const parsed = JSON.parse(raw);
           if (parsed && typeof parsed === "object" && parsed.answers) return parsed;
-        } catch {
-          // ignore
-        }
+        } catch {}
         return null;
       }
 
@@ -907,8 +916,10 @@
       }
 
       function renderQuestion() {
-        const q = QUESTIONS[currentIdx];
-        const total = QUESTIONS.length;
+        const active = getActiveQuestions();
+        if (currentIdx >= active.length) currentIdx = active.length - 1;
+        const q = active[currentIdx];
+        const total = active.length;
         const pct = Math.round(((currentIdx + 1) / total) * 100);
 
         progressLabelEl.textContent = `Soru ${currentIdx + 1} / ${total}`;
@@ -916,7 +927,8 @@
         progressFillEl.style.width = `${pct}%`;
 
         qBadgeEl.textContent = q.type === "choice" ? "Çoktan Seçmeli" : "Yazılı Cevap";
-        qTextEl.textContent = q.text;
+        qBranchBadgeEl.classList.toggle("hidden", !q.isBranch);
+        qTextEl.textContent = resolveQuestionText(q);
         qErrorEl.textContent = "";
 
         const saved = state.answers[q.id] || { value: "", note: "" };
@@ -948,6 +960,12 @@
               btn.classList.add("selected");
               check.textContent = "✓";
               qErrorEl.textContent = "";
+
+              // Dallanma sonucu toplam soru sayısı değişebilir; etiketi anında yenile
+              const newActive = getActiveQuestions();
+              progressLabelEl.textContent = `Soru ${currentIdx + 1} / ${newActive.length}`;
+              progressPctEl.textContent = `%${Math.round(((currentIdx + 1) / newActive.length) * 100)}`;
+              progressFillEl.style.width = `${Math.round(((currentIdx + 1) / newActive.length) * 100)}%`;
             });
 
             optionsGridEl.appendChild(btn);
@@ -967,7 +985,9 @@
       }
 
       function persistCurrentInput() {
-        const q = QUESTIONS[currentIdx];
+        const active = getActiveQuestions();
+        const q = active[currentIdx];
+        if (!q) return;
         if (q.type === "choice") {
           const prev = state.answers[q.id] || { value: "", note: "" };
           state.answers[q.id] = { value: prev.value || "", note: choiceNoteEl.value.trim() };
@@ -978,68 +998,69 @@
       }
 
       function validateCurrent() {
-        const q = QUESTIONS[currentIdx];
+        const active = getActiveQuestions();
+        const q = active[currentIdx];
+        if (!q) return true;
         const ans = state.answers[q.id] || { value: "", note: "" };
-        if (q.type === "choice") {
-          if (!ans.value && !ans.note) {
-            qErrorEl.textContent = "Lütfen bir seçenek işaretle veya altına cevabını yaz.";
-            return false;
-          }
-        } else {
-          if (!ans.value) {
-            qErrorEl.textContent = "Lütfen bu soruya kısa da olsa bir cevap yaz.";
-            return false;
-          }
+        if (q.type === "choice" && !ans.value && !ans.note) {
+          qErrorEl.textContent = "Lütfen bir seçenek işaretle veya altına cevabını yaz.";
+          return false;
+        }
+        if (q.type === "text" && !ans.value) {
+          qErrorEl.textContent = "Lütfen bu soruya kısa da olsa bir cevap yaz.";
+          return false;
         }
         qErrorEl.textContent = "";
         return true;
       }
 
+      function getSummaryEntries() {
+        if (isViewingShared && sharedEntries) return sharedEntries;
+        return getActiveQuestions().map((q) => {
+          const ans = state.answers[q.id] || { value: "", note: "" };
+          return {
+            q: resolveQuestionText(q),
+            a: ans.value || "",
+            n: ans.note || ""
+          };
+        });
+      }
+
       function buildShareUrl() {
-        const compact = {
+        const entries = getSummaryEntries().map((e) => (e.n ? [e.q, e.a, e.n] : [e.q, e.a]));
+        const encoded = encodePayload({
           n: state.name || "",
           d: state.completedAt || new Date().toISOString(),
-          a: QUESTIONS.map((q) => {
-            const ans = state.answers[q.id] || { value: "", note: "" };
-            return ans.note ? [ans.value, ans.note] : ans.value;
-          })
-        };
-        const encoded = encodePayload(compact);
-        const base = window.location.href.split("#")[0];
-        return `${base}#cevaplar=${encoded}`;
+          e: entries
+        });
+        return `${window.location.href.split("#")[0]}#cevaplar=${encoded}`;
       }
 
       function buildPlainText() {
         const who = state.name ? state.name : "İsimsiz";
-        const dateStr = state.completedAt
-          ? new Date(state.completedAt).toLocaleString("tr-TR")
-          : new Date().toLocaleString("tr-TR");
+        const dateStr = state.completedAt ? new Date(state.completedAt).toLocaleString("tr-TR") : new Date().toLocaleString("tr-TR");
+        const entries = getSummaryEntries();
         const lines = [
-          `Beni Tanı — 24 Soru Cevapları`,
+          `Beni Tanı — Kişiye Özel Tanışma Testi`,
           `Kişi: ${who}`,
           `Tarih: ${dateStr}`,
+          `Toplam Soru: ${entries.length}`,
           `-----------------------------`
         ];
-        QUESTIONS.forEach((q, idx) => {
-          const ans = state.answers[q.id] || { value: "", note: "" };
-          const val = ans.value || "(Boş bırakıldı)";
-          lines.push(`${idx + 1}. ${q.text}`);
-          lines.push(`   Cevap: ${val}${ans.note ? ` (${ans.note})` : ""}`);
+        entries.forEach((entry, idx) => {
+          lines.push(`${idx + 1}. ${entry.q}`);
+          lines.push(`   Cevap: ${entry.a || "(Boş)"}${entry.n ? ` (Not: ${entry.n})` : ""}`);
         });
         return lines.join("\n");
       }
 
       function renderSummary() {
-        const who = state.name ? state.name : "Cevapların";
-        summaryTitleEl.textContent = state.name ? `${who} — Cevaplar Kaydedildi!` : "Teşekkürler! Cevaplar Kaydedildi";
+        const entries = getSummaryEntries();
+        summaryTitleEl.textContent = state.name ? `${state.name} — Cevaplar Kaydedildi!` : "Teşekkürler! Cevaplar Kaydedildi";
 
-        const answeredCount = QUESTIONS.filter((q) => {
-          const a = state.answers[q.id];
-          return a && (a.value || a.note);
-        }).length;
-
+        const answeredCount = entries.filter((e) => e.a || e.n).length;
         const dateText = state.completedAt ? new Date(state.completedAt).toLocaleString("tr-TR") : "";
-        summaryMetaEl.textContent = `${answeredCount} / ${QUESTIONS.length} soru cevaplandı${dateText ? ` • ${dateText}` : ""}`;
+        summaryMetaEl.textContent = `${answeredCount} / ${entries.length} soru cevaplandı${dateText ? ` • ${dateText}` : ""}`;
 
         sharedBannerEl.classList.toggle("hidden", !isViewingShared);
         savedBadgeEl.textContent = isViewingShared
@@ -1047,26 +1068,25 @@
           : "✓ Cevaplar bu cihazda otomatik kaydedildi";
 
         answersListEl.innerHTML = "";
-        QUESTIONS.forEach((q, idx) => {
-          const ans = state.answers[q.id] || { value: "", note: "" };
+        entries.forEach((entry, idx) => {
           const item = document.createElement("div");
           item.className = "answer-item";
 
           const qDiv = document.createElement("div");
           qDiv.className = "answer-q";
-          qDiv.textContent = `${idx + 1}. ${q.text}`;
+          qDiv.textContent = `${idx + 1}. ${entry.q}`;
 
           const aDiv = document.createElement("div");
           aDiv.className = "answer-a";
-          aDiv.textContent = ans.value || ans.note || "—";
+          aDiv.textContent = entry.a || entry.n || "—";
 
           item.appendChild(qDiv);
           item.appendChild(aDiv);
 
-          if (ans.value && ans.note) {
+          if (entry.a && entry.n) {
             const nDiv = document.createElement("div");
             nDiv.className = "answer-note";
-            nDiv.textContent = `Not: ${ans.note}`;
+            nDiv.textContent = `Not: ${entry.n}`;
             item.appendChild(nDiv);
           }
 
@@ -1099,8 +1119,8 @@
       // Olaylar
       startBtn.addEventListener("click", () => {
         isViewingShared = false;
-        const name = respondentNameEl.value.trim();
-        state = { name, completedAt: null, answers: {} };
+        sharedEntries = null;
+        state = { name: respondentNameEl.value.trim(), completedAt: null, answers: {} };
         saveLocal();
         currentIdx = 0;
         renderQuestion();
@@ -1111,6 +1131,7 @@
         const saved = loadLocal();
         if (!saved) return;
         isViewingShared = false;
+        sharedEntries = null;
         state = saved;
         renderSummary();
       });
@@ -1126,13 +1147,14 @@
       nextBtn.addEventListener("click", () => {
         persistCurrentInput();
         if (!validateCurrent()) return;
-
-        if (currentIdx < QUESTIONS.length - 1) {
+        const active = getActiveQuestions();
+        if (currentIdx < active.length - 1) {
           currentIdx++;
           renderQuestion();
         } else {
           state.completedAt = new Date().toISOString();
           isViewingShared = false;
+          sharedEntries = null;
           saveLocal();
           renderSummary();
           showToast("Tüm cevaplar kaydedildi! 🎉");
@@ -1146,25 +1168,17 @@
         }
       });
 
-      copyLinkBtn.addEventListener("click", () => {
-        const url = buildShareUrl();
-        copyText(url, "Sonuç bağlantısı kopyalandı! 🔗");
-      });
-
-      copyTextBtn.addEventListener("click", () => {
-        copyText(buildPlainText(), "Tüm cevaplar kopyalandı! 📋");
-      });
+      copyLinkBtn.addEventListener("click", () => copyText(buildShareUrl(), "Sonuç bağlantısı kopyalandı! 🔗"));
+      copyTextBtn.addEventListener("click", () => copyText(buildPlainText(), "Tüm cevaplar kopyalandı! 📋"));
 
       nativeShareBtn.addEventListener("click", async () => {
         const url = buildShareUrl();
-        const text = `${state.name ? state.name + " kişisinin" : ""} 24 soruluk tanışma testi cevapları:`;
+        const text = `${state.name ? state.name + " kişisinin" : ""} tanışma testi cevapları:`;
         if (navigator.share) {
           try {
-            await navigator.share({ title: "Beni Tanı — 24 Soru", text, url });
+            await navigator.share({ title: "Beni Tanı — Tanışma Testi", text, url });
             return;
-          } catch {
-            // Kullanıcı iptal ettiyse sessizce geç
-          }
+          } catch {}
         }
         copyText(url, "Bağlantı kopyalandı (WhatsApp'a yapıştırabilirsin)!");
       });
@@ -1185,6 +1199,7 @@
 
       retakeBtn.addEventListener("click", () => {
         isViewingShared = false;
+        sharedEntries = null;
         history.replaceState(null, "", window.location.pathname + window.location.search);
         respondentNameEl.value = "";
         const saved = loadLocal();
@@ -1192,7 +1207,6 @@
         showScreen("welcome");
       });
 
-      // Sayfa yüklenince kontrol: URL'de paylaşılan cevaplar var mı?
       function init() {
         applyTheme(loadTheme());
 
@@ -1200,28 +1214,18 @@
         if (hash.startsWith("#cevaplar=")) {
           try {
             const payload = decodePayload(hash.slice("#cevaplar=".length));
-            if (payload && Array.isArray(payload.a)) {
-              const restored = {};
-              QUESTIONS.forEach((q, idx) => {
-                const entry = payload.a[idx];
-                if (Array.isArray(entry)) {
-                  restored[q.id] = { value: String(entry[0] || ""), note: String(entry[1] || "") };
-                } else {
-                  restored[q.id] = { value: String(entry || ""), note: "" };
-                }
-              });
-              state = {
-                name: String(payload.n || ""),
-                completedAt: payload.d || null,
-                answers: restored
-              };
+            if (payload && Array.isArray(payload.e)) {
+              sharedEntries = payload.e.map((item) => ({
+                q: String(item[0] || ""),
+                a: String(item[1] || ""),
+                n: String(item[2] || "")
+              }));
+              state = { name: String(payload.n || ""), completedAt: payload.d || null, answers: {} };
               isViewingShared = true;
               renderSummary();
               return;
             }
-          } catch {
-            // Bozuk hash ise normal başla
-          }
+          } catch {}
         }
 
         const saved = loadLocal();

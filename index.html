@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Beni Tanı — 22 Soruluk Tanışma Testi</title>
+  <title>Beni Tanı — 24 Soruluk Tanışma Testi</title>
   <style>
     :root {
       --bg-1: #eef2ff;
@@ -535,7 +535,7 @@
     <header class="topbar">
       <div class="brand">
         <h1>Beni Tanı Testi</h1>
-        <span>22 soru • Sunucusuz • Telefonda çalışır</span>
+        <span>24 soru • Sunucusuz • Telefonda çalışır</span>
       </div>
       <div class="top-actions">
         <button type="button" id="theme-btn" class="icon-btn" title="Temayı değiştir" aria-label="Temayı değiştir">🌙</button>
@@ -545,13 +545,13 @@
     <!-- 1. GİRİŞ EKRANI -->
     <section id="welcome-screen" class="card">
       <div class="welcome-emoji">✨</div>
-      <h2 class="welcome-title">22 Soruda Seni Tanıyalım</h2>
+      <h2 class="welcome-title">24 Soruda Seni Tanıyalım</h2>
       <p class="welcome-desc">
         İster seçeneklerden işaretle, ister aşağıdaki boşluğa kendi cevabını yaz. Sorular bitince tüm cevapların otomatik olarak kaydedilir; tek bir bağlantıyla veya metin olarak kolayca paylaşabilirsin.
       </p>
 
       <div class="meta-pills">
-        <span class="meta-pill">22 Soru</span>
+        <span class="meta-pill">24 Soru</span>
         <span class="meta-pill">Seçenekli + Yazılı</span>
         <span class="meta-pill">Otomatik Kayıt</span>
       </div>
@@ -571,7 +571,7 @@
     <section id="quiz-screen" class="card hidden">
       <div class="progress-box">
         <div class="progress-row">
-          <span id="progress-label">Soru 1 / 22</span>
+          <span id="progress-label">Soru 1 / 24</span>
           <span id="progress-pct">%5</span>
         </div>
         <div class="progress-track">
@@ -613,7 +613,7 @@
 
       <div class="summary-header">
         <h2 id="summary-title">Teşekkürler! Tüm Cevaplar Hazır</h2>
-        <p id="summary-meta">22 / 22 soru cevaplandı.</p>
+        <p id="summary-meta">24 / 24 soru cevaplandı.</p>
       </div>
 
       <div class="share-box">
@@ -637,10 +637,10 @@
 
   <script>
     (() => {
-      const STORAGE_KEY = "beni_tani_22_soru_v1";
+      const STORAGE_KEY = "beni_tani_24_soru_v2";
       const THEME_KEY = "beni_tani_theme_v1";
 
-      // 22 soruluk karma tanışma testi (seçenekli + açık uçlu yazılı)
+      // 24 soruluk zarif, samimi tanışma testi (seçenekli + açık uçlu yazılı)
       const QUESTIONS = [
         {
           id: 1,
@@ -652,7 +652,7 @@
           id: 2,
           type: "text",
           text: "Ne tarz müzik seversin? Favori şarkını veya sanatçını yazar mısın?",
-          placeholder: "Örn: Türkçe rock, rap, pop, lo-fi..."
+          placeholder: "Örn: Türkçe pop, rock, akustik, rap, lo-fi..."
         },
         {
           id: 3,
@@ -688,7 +688,7 @@
           id: 8,
           type: "choice",
           text: "Tatil planı yapsan aşağıdakilerden hangisini seçersin?",
-          options: ["Deniz, kum, güneş", "Dağ, doğa ve kamp", "Tarihi/kültürel şehir turu", "Büyük bir metropolde alışveriş ve eğlence"]
+          options: ["Deniz, kum, güneş", "Dağ, doğa ve huzur", "Tarihi / kültürel şehir turu", "Büyük bir şehirde gezme ve alışveriş"]
         },
         {
           id: 9,
@@ -711,65 +711,77 @@
         {
           id: 12,
           type: "choice",
+          text: "Küçük bir jest seni mutlu edecek olsa aşağıdakilerden hangisi en çok hoşuna gider?",
+          options: ["Güzel bir çiçek", "Düşünceli ve içten bir mesaj", "En sevdiğim kahve veya tatlı sürprizi", "Güzel bir yürüyüş / birlikte vakit geçirmek"]
+        },
+        {
+          id: 13,
+          type: "choice",
           text: "Sosyal ortamda kendini aşağıdakilerden hangisine daha yakın görürsün?",
           options: ["Konuşmayı başlatan, enerjik", "Daha sakin, iyi bir dinleyici", "Ortamına göre değişen biri"]
         },
         {
-          id: 13,
-          type: "text",
-          text: "Bir insanda ilk fark ettiğin ve en çok değer verdiğin özellik nedir?",
-          placeholder: "Kısaca anlatabilirsin..."
-        },
-        {
           id: 14,
-          type: "choice",
-          text: "Aşağıdaki renk tonlarından hangisi sana daha çok hitap ediyor?",
-          options: ["Siyah / Beyaz / Gri (minimal)", "Mavi / Turkuaz / Yeşil (ferah)", "Pembe / Mor / Lila (yumuşak)", "Kırmızı / Turuncu / Sarı (enerjik)"]
-        },
-        {
-          id: 15,
-          type: "text",
-          text: "Seni en çabuk güldüren veya modunu anında yükselten şey nedir?",
-          placeholder: "Cevabını buraya yaz..."
-        },
-        {
-          id: 16,
           type: "choice",
           text: "İletişim tarzın daha çok hangisi?",
           options: ["Mesajlaşmayı severim", "Sesli mesaj daha pratik", "Aramayı / konuşmayı tercih ederim", "Yüz yüze sohbet en iyisi"]
         },
         {
-          id: 17,
+          id: 15,
           type: "text",
           text: "Boş zamanlarında uğraşmaktan keyif aldığın hobilerin neler?",
-          placeholder: "Örn: oyun, çizim, spor, kitap, fotoğraf..."
+          placeholder: "Örn: kitap, fotoğraf, spor, resim, dizi..."
+        },
+        {
+          id: 16,
+          type: "text",
+          text: "Bir insanda ilk fark ettiğin ve en çok değer verdiğin özellik nedir?",
+          placeholder: "Kısaca anlatabilirsin..."
+        },
+        {
+          id: 17,
+          type: "text",
+          text: "Seni en çabuk güldüren veya modunu anında yükselten şey nedir?",
+          placeholder: "Cevabını buraya yaz..."
         },
         {
           id: 18,
           type: "choice",
-          text: "Bir süper gücün olsa aşağıdakilerden hangisini isterdin?",
-          options: ["Işınlanmak", "Zamanı durdurmak", "Zihin okumak", "Görünmez olmak"]
+          text: "Biriyle ilk kez buluşsan aşağıdakilerden hangisi daha çok hoşuna gider?",
+          options: ["Sakin bir kafede uzun sohbet", "Sahil veya parkta güzel bir yürüyüş", "Güzel bir yemek ve tatlı", "Eğlenceli bir aktivite (sergi, bowling, sinema vb.)"]
         },
         {
           id: 19,
-          type: "text",
-          text: "Yakın zamanda gerçekleştirmek istediğin bir hedefin veya hayalin var mı?",
-          placeholder: "İstediğin kadar yazabilirsin..."
+          type: "choice",
+          text: "Nazikçe sormamda sakınca yoksa, şu an hayatında özel biri var mı?",
+          options: ["Hayır, şu an hayatımda biri yok", "Evet, hayatımda biri var", "Henüz net değil / karışık", "Şimdilik bu soruyu geçmek isterim"]
         },
         {
           id: 20,
           type: "choice",
-          text: "Film türü olarak aşağıdakilerden hangisi seni daha çok çeker?",
-          options: ["Komedi", "Bilim kurgu / Fantastik", "Aksiyon / Gerilim", "Dram / Romantik"]
+          text: "Şu an bir ilişkiye bakış açın nasıl?",
+          options: ["Doğru kişiyle ciddi bir ilişki isterim", "Önce güzelce tanışıp akışına bırakmayı severim", "Şu an sadece sohbet ve arkadaşlığa açığım", "Şimdilik tek başıma daha mutluyum"]
         },
         {
           id: 21,
+          type: "text",
+          text: "Bir ilişkide veya biriyle iletişim kurarken senin için olmazsa olmaz nedir?",
+          placeholder: "Örn: saygı, güven, samimiyet, anlayış..."
+        },
+        {
+          id: 22,
           type: "text",
           text: "Kendini sadece 3 kelimeyle anlatacak olsan hangi kelimeleri seçerdin?",
           placeholder: "Örn: sakin, meraklı, dürüst"
         },
         {
-          id: 22,
+          id: 23,
+          type: "text",
+          text: "Nelerden özellikle hoşlanırsın ya da kesinlikle sevmediğin bir şey var mı?",
+          placeholder: "Sevdiğin renkler, çiçekler, kokular veya hoşlanmadığın şeyler..."
+        },
+        {
+          id: 24,
           type: "text",
           text: "Son olarak, bana sormak veya eklemek istediğin bir şey var mı?",
           placeholder: "İstediğini yazabilirsin..."
@@ -1003,7 +1015,7 @@
           ? new Date(state.completedAt).toLocaleString("tr-TR")
           : new Date().toLocaleString("tr-TR");
         const lines = [
-          `Beni Tanı — 22 Soru Cevapları`,
+          `Beni Tanı — 24 Soru Cevapları`,
           `Kişi: ${who}`,
           `Tarih: ${dateStr}`,
           `-----------------------------`
@@ -1145,10 +1157,10 @@
 
       nativeShareBtn.addEventListener("click", async () => {
         const url = buildShareUrl();
-        const text = `${state.name ? state.name + " kişisinin" : ""} 22 soruluk tanışma testi cevapları:`;
+        const text = `${state.name ? state.name + " kişisinin" : ""} 24 soruluk tanışma testi cevapları:`;
         if (navigator.share) {
           try {
-            await navigator.share({ title: "Beni Tanı — 22 Soru", text, url });
+            await navigator.share({ title: "Beni Tanı — 24 Soru", text, url });
             return;
           } catch {
             // Kullanıcı iptal ettiyse sessizce geç

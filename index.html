@@ -576,6 +576,8 @@
     (() => {
       const STORAGE_KEY = "beni_tani_arastirma_v4";
       const THEME_KEY = "beni_tani_theme_v1";
+      const SUPABASE_URL = "https://djvbrdklzvusrjwmfsmk.supabase.co";
+      const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_pg1QpI5AeKx3BB7ezqhotQ_QA9Hvacg";
 
       // İnternet araştırmasına dayalı 4 aşamalı, cevaba göre dallanan soru bankası
       const QUESTIONS = [
@@ -895,7 +897,7 @@
       let currentIdx = 0;
       let isViewingShared = false;
       let sharedEntries = null; // Paylaşılan linkten açıldığında [{q, a, n}]
-      let state = { name: "", completedAt: null, answers: {} };
+      let state = { name: "", completedAt: null, answers: {}, submittedRemote: false };
 
       let toastTimer = null;
       function showToast(msg) {
@@ -1114,7 +1116,7 @@
         sharedBannerEl.classList.toggle("hidden", !isViewingShared);
         savedBadgeEl.textContent = isViewingShared
           ? "🔗 Paylaşılan sonuç görüntüleniyor"
-          : "✓ Cevaplar bu cihazda otomatik kaydedildi";
+          : (state.submittedRemote ? "✓ Cevaplar güvenle kaydedildi" : "✓ Cevaplar bu cihazda kaydedildi");
 
         answersListEl.innerHTML = "";
         entries.forEach((entry, idx) => {
@@ -1143,6 +1145,34 @@
         });
 
         showScreen("summary");
+      }
+
+      async function submitToSupabase() {
+        const entries = getSummaryEntries();
+        const answeredCount = entries.filter((e) => e.a || e.n).length;
+        try {
+          const res = await fetch(`${SUPABASE_URL}/rest/v1/beni_tani_responses`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "apikey": SUPABASE_PUBLISHABLE_KEY,
+              "Authorization": `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
+              "Prefer": "return=minimal"
+            },
+            body: JSON.stringify({
+              respondent_name: (state.name || "").slice(0, 80),
+              answers: entries,
+              answered_count: answeredCount,
+              total_questions: entries.length
+            })
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          state.submittedRemote = true;
+          saveLocal();
+          return true;
+        } catch {
+          return false;
+        }
       }
 
       async function copyText(str, okMessage) {
@@ -1202,11 +1232,18 @@
           renderQuestion();
         } else {
           state.completedAt = new Date().toISOString();
+          state.submittedRemote = false;
           isViewingShared = false;
           sharedEntries = null;
           saveLocal();
           renderSummary();
-          showToast("Tüm cevaplar kaydedildi! 🎉");
+          savedBadgeEl.textContent = "⏳ Cevaplar gönderiliyor...";
+          submitToSupabase().then((ok) => {
+            savedBadgeEl.textContent = ok
+              ? "✓ Cevaplar güvenle kaydedildi"
+              : "✓ Cihazda kaydedildi (bağlantıyla paylaşabilirsin)";
+            showToast(ok ? "Tüm cevaplar güvenle kaydedildi! 🎉" : "Cihazda kaydedildi, paylaşabilirsin.");
+          });
         }
       });
 

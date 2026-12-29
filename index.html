@@ -1051,12 +1051,12 @@
         const q = active[currentIdx];
         if (!q) return true;
         const ans = state.answers[q.id] || { value: "", note: "" };
-        if (q.type === "choice" && !ans.value && !ans.note) {
-          qErrorEl.textContent = "Lütfen bir seçenek işaretle veya altına cevabını yaz.";
+        if (q.type === "choice" && !ans.value) {
+          qErrorEl.textContent = "Bu soru boş geçilemez. Lütfen bir seçenek işaretle.";
           return false;
         }
-        if (q.type === "text" && !ans.value) {
-          qErrorEl.textContent = "Lütfen bu soruya kısa da olsa bir cevap yaz.";
+        if (q.type === "text" && (!ans.value || ans.value.trim().length < 2)) {
+          qErrorEl.textContent = "Bu soru boş geçilemez. Lütfen en az 2 karakterlik bir cevap yaz.";
           return false;
         }
         qErrorEl.textContent = "";

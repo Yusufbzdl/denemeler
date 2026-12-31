@@ -1,0 +1,504 @@
+/**
+ * Tombala Supabase Realtime & Veritabanı Katmanı
+ * Mevcut Supabase projesi üzerinden (tombala_rooms & tombala_players)
+ * gerçek zamanlı oda yönetimi, yeniden bağlanma ve senkronizasyon sağlar.
+ */
+(function (root) {
+  "use strict";
+
+  const SUPABASE_URL = "https://djvbrdklzvusrjwmfsmk.supabase.co";
+  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_pg1QpI5AeKx3BB7ezqhotQ_QA9Hvacg";
+
+  let client = null;
+  let activeChannel = null;
+
+  function getClient() {
+    if (client) return client;
+    if (!window.supabase || typeof window.supabase.createClient !== "function") {
+      throw new Error("Supabase kütüphanesi yüklenemedi. İnternet bağlantınızı kontrol edin.");
+    }
+    client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+      realtime: {
+        params: {
+          eventsPerSecond: 10,
+        },
+      },
+    });
+    return client;
+  }
+
+  function normalizeCode(raw) {
+    return String(raw || "").replace(/\D/g, "").slice(0, 6);
+  }
+
+  function sanitizeName(raw) {
+    return String(raw || "").trim().replace(/\s+/g, " ").slice(0, 24);
+  }
+
+  function generateUuid() {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+      return crypto.randomUUID();
+    }
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+      const r = (Math.random() * 16) | 0;
+      const v = c === "x" ? r : (r & 0x3) | 0x8;
+      return v.toString(16);
+    });
+  }
+
+  async function fetchRoom(roomCode) {
+    const code = normalizeCode(roomCode);
+    const sb = getClient();
+    const { data, error } = await sb
+      .from("tombala_rooms")
+      .select("*")
+      .eq("code", code)
+      .maybeSingle();
+    if (error) throw error;
+    return data;
+  }
+
+  async function fetchPlayers(roomCode) {
+    const code = normalizeCode(roomCode);
+    const sb = getClient();
+    const { data, error } = await sb
+      .from("tombala_players")
+      .select("*")
+      .eq("room_code", code)
+      .order("created_at", { ascending: true });
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function createRoom({ playerName, avatarColor, settings }) {
+    const sb = getClient();
+    const name = sanitizeName(playerName);
+    if (!name) throw new Error("Lütfen bir oyuncu adı girin.");
+
+    const hostId = generateUuid();
+    const defaultSettings = {
+      drawMode: "manual",
+      autoIntervalSec: 5,
+      allowCardSwap: true,
+      hostPlays: true,
+      autoMarkHint: false,
+      ...(settings || {}),
+    };
+
+    let createdRoom = null;
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const code = root.TombalaEngine.generateRoomCode();
+      const { data, error } = await sb
+        .from("tombala_rooms")
+        .insert({
+          code,
+          host_id: hostId,
+          status: "lobby",
+          round_number: 1,
+          settings: defaultSettings,
+          drawn_numbers: [],
+          current_number: null,
+          claims: { cinko1: null, cinko2: null, tombala: null },
+          last_event: {
+            type: "room_created",
+            actor: name,
+            at: new Date().toISOString(),
+          },
+        })
+        .select("*")
+        .single();
+
+      if (!error && data) {
+        createdRoom = data;
+        break;
+      }
+      if (error && error.code !== "23505") {
+        throw error;
+      }
+    }
+
+    if (!createdRoom) {
+      throw new Error("Benzersiz oda kodu oluşturulamadı. Lütfen tekrar deneyin.");
+    }
+
+    const card = root.TombalaEngine.generateTombalaCard();
+    const { data: player, error: pErr } = await sb
+      .from("tombala_players")
+      .insert({
+        id: hostId,
+        room_code: createdRoom.code,
+        name,
+        avatar_color: avatarColor || "crimson",
+        is_host: true,
+        is_spectator: !defaultSettings.hostPlays,
+        card,
+        marked: [],
+      })
+      .select("*")
+      .single();
+
+    if (pErr) throw pErr;
+
+    return { room: createdRoom, player };
+  }
+
+  async function joinRoom({ roomCode, playerName, avatarColor, existingPlayerId }) {
+    const sb = getClient();
+    const code = normalizeCode(roomCode);
+    if (code.length !== 6) {
+      throw new Error("Oda numarası 6 haneli rakam olmalıdır.");
+    }
+
+    const room = await fetchRoom(code);
+    if (!room) {
+      throw new Error("Bu oda numarası bulunamadı. Kodu kontrol edip tekrar deneyin.");
+    }
+
+    // Daha önce bu odada kayıtlı oyuncu varsa kaldığı yerden devam et (reconnect)
+    if (existingPlayerId) {
+      const { data: existing } = await sb
+        .from("tombala_players")
+        .select("*")
+        .eq("id", existingPlayerId)
+        .eq("room_code", code)
+        .maybeSingle();
+
+      if (existing) {
+        await sb
+          .from("tombala_players")
+          .update({ last_seen_at: new Date().toISOString() })
+          .eq("id", existing.id);
+        return { room, player: existing, reconnected: true };
+      }
+    }
+
+    const name = sanitizeName(playerName);
+    if (!name) throw new Error("Lütfen bir oyuncu adı girin.");
+
+    const card = root.TombalaEngine.generateTombalaCard();
+    const { data: player, error } = await sb
+      .from("tombala_players")
+      .insert({
+        room_code: code,
+        name,
+        avatar_color: avatarColor || "cobalt",
+        is_host: false,
+        is_spectator: false,
+        card,
+        marked: [],
+      })
+      .select("*")
+      .single();
+
+    if (error) throw error;
+    return { room, player, reconnected: false };
+  }
+
+  async function updateRoomSettings(roomCode, settings, hostPlayerId) {
+    const sb = getClient();
+    const code = normalizeCode(roomCode);
+    const { data, error } = await sb
+      .from("tombala_rooms")
+      .update({ settings })
+      .eq("code", code)
+      .select("*")
+      .single();
+    if (error) throw error;
+
+    if (hostPlayerId && typeof settings.hostPlays === "boolean") {
+      await sb
+        .from("tombala_players")
+        .update({ is_spectator: !settings.hostPlays })
+        .eq("id", hostPlayerId);
+    }
+    return data;
+  }
+
+  async function startGame(roomCode, actorName) {
+    const sb = getClient();
+    const code = normalizeCode(roomCode);
+    const { data, error } = await sb
+      .from("tombala_rooms")
+      .update({
+        status: "playing",
+        last_event: {
+          type: "game_started",
+          actor: actorName,
+          at: new Date().toISOString(),
+        },
+      })
+      .eq("code", code)
+      .select("*")
+      .single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function drawNumber(roomCode) {
+    const sb = getClient();
+    const code = normalizeCode(roomCode);
+    const freshRoom = await fetchRoom(code);
+    if (!freshRoom || freshRoom.status !== "playing") return null;
+
+    const currentDrawn = Array.isArray(freshRoom.drawn_numbers) ? freshRoom.drawn_numbers : [];
+    const next = root.TombalaEngine.drawNextNumber(currentDrawn);
+    if (next === null) return null;
+
+    const updatedDrawn = [...currentDrawn, next];
+    const nextStatus = updatedDrawn.length >= 90 ? "finished" : "playing";
+
+    const { data, error } = await sb
+      .from("tombala_rooms")
+      .update({
+        drawn_numbers: updatedDrawn,
+        current_number: next,
+        status: nextStatus,
+        last_event: {
+          type: "number_drawn",
+          number: next,
+          total: updatedDrawn.length,
+          at: new Date().toISOString(),
+        },
+      })
+      .eq("code", code)
+      .select("*")
+      .single();
+
+    if (error) throw error;
+    return data;
+  }
+
+  async function swapPlayerCard(playerId, newCard) {
+    const sb = getClient();
+    const { data, error } = await sb
+      .from("tombala_players")
+      .update({ card: newCard, marked: [], last_seen_at: new Date().toISOString() })
+      .eq("id", playerId)
+      .select("*")
+      .single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function updatePlayerMarked(playerId, marked) {
+    const sb = getClient();
+    const { data, error } = await sb
+      .from("tombala_players")
+      .update({ marked, last_seen_at: new Date().toISOString() })
+      .eq("id", playerId)
+      .select("*")
+      .single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function claimPrize({ roomCode, player, type }) {
+    const sb = getClient();
+    const code = normalizeCode(roomCode);
+    const freshRoom = await fetchRoom(code);
+    if (!freshRoom || freshRoom.status !== "playing") {
+      return { ok: false, reason: "Oyun şu an aktif değil." };
+    }
+
+    const claims = freshRoom.claims || { cinko1: null, cinko2: null, tombala: null };
+    if (claims[type]) {
+      return { ok: false, reason: "Bu ödül az önce başka bir oyuncu tarafından kazanıldı." };
+    }
+
+    const progress = root.TombalaEngine.evaluateCardProgress(
+      player.card,
+      freshRoom.drawn_numbers,
+      player.marked,
+      claims
+    );
+
+    const eligible =
+      (type === "cinko1" && progress.canClaimCinko1) ||
+      (type === "cinko2" && progress.canClaimCinko2) ||
+      (type === "tombala" && progress.canClaimTombala);
+
+    if (!eligible) {
+      return {
+        ok: false,
+        reason: "Kartındaki çekilmiş ve işaretlenmiş sayılar henüz bu ödül için yeterli değil.",
+      };
+    }
+
+    const claimRecord = {
+      player_id: player.id,
+      player_name: player.name,
+      avatar_color: player.avatar_color,
+      number: freshRoom.current_number,
+      claimed_at: new Date().toISOString(),
+    };
+
+    const nextClaims = { ...claims, [type]: claimRecord };
+    const nextStatus = type === "tombala" ? "finished" : freshRoom.status;
+
+    const { data: updatedRoom, error: roomErr } = await sb
+      .from("tombala_rooms")
+      .update({
+        claims: nextClaims,
+        status: nextStatus,
+        last_event: {
+          type: "prize_claimed",
+          prize: type,
+          actor: player.name,
+          player_id: player.id,
+          at: new Date().toISOString(),
+        },
+      })
+      .eq("code", code)
+      .select("*")
+      .single();
+
+    if (roomErr) throw roomErr;
+
+    const scorePatch = {};
+    if (type === "cinko1") scorePatch.score_cinko1 = (player.score_cinko1 || 0) + 1;
+    if (type === "cinko2") scorePatch.score_cinko2 = (player.score_cinko2 || 0) + 1;
+    if (type === "tombala") scorePatch.score_tombala = (player.score_tombala || 0) + 1;
+
+    await sb.from("tombala_players").update(scorePatch).eq("id", player.id);
+
+    return { ok: true, room: updatedRoom, claim: claimRecord };
+  }
+
+  async function startNewRound(roomCode, currentPlayers, actorName) {
+    const sb = getClient();
+    const code = normalizeCode(roomCode);
+    const freshRoom = await fetchRoom(code);
+    if (!freshRoom) throw new Error("Oda bulunamadı.");
+
+    // Her oyuncuya yeni kart ver ve işaretleri sıfırla
+    const updates = (currentPlayers || []).map((p) =>
+      sb
+        .from("tombala_players")
+        .update({
+          card: root.TombalaEngine.generateTombalaCard(),
+          marked: [],
+        })
+        .eq("id", p.id)
+    );
+    await Promise.all(updates);
+
+    const { data, error } = await sb
+      .from("tombala_rooms")
+      .update({
+        status: "lobby",
+        round_number: (freshRoom.round_number || 1) + 1,
+        drawn_numbers: [],
+        current_number: null,
+        claims: { cinko1: null, cinko2: null, tombala: null },
+        last_event: {
+          type: "new_round",
+          actor: actorName,
+          round: (freshRoom.round_number || 1) + 1,
+          at: new Date().toISOString(),
+        },
+      })
+      .eq("code", code)
+      .select("*")
+      .single();
+
+    if (error) throw error;
+    return data;
+  }
+
+  async function leaveRoom(playerId, roomCode, wasHost) {
+    if (!playerId) return;
+    const sb = getClient();
+    await sb.from("tombala_players").delete().eq("id", playerId);
+
+    // Host ayrıldıysa odadaki bir sonraki oyuncuya host yetkisini devret
+    if (wasHost && roomCode) {
+      const remaining = await fetchPlayers(roomCode);
+      if (remaining.length > 0) {
+        const nextHost = remaining[0];
+        await sb.from("tombala_rooms").update({ host_id: nextHost.id }).eq("code", normalizeCode(roomCode));
+        await sb.from("tombala_players").update({ is_host: true }).eq("id", nextHost.id);
+      }
+    }
+  }
+
+  async function touchPlayer(playerId) {
+    if (!playerId) return;
+    const sb = getClient();
+    await sb
+      .from("tombala_players")
+      .update({ last_seen_at: new Date().toISOString() })
+      .eq("id", playerId);
+  }
+
+  function unsubscribe() {
+    if (activeChannel) {
+      try {
+        getClient().removeChannel(activeChannel);
+      } catch (_) {}
+      activeChannel = null;
+    }
+  }
+
+  function subscribeToRoom(roomCode, handlers) {
+    unsubscribe();
+    const sb = getClient();
+    const code = normalizeCode(roomCode);
+
+    activeChannel = sb
+      .channel(`tombala-room-${code}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "tombala_rooms",
+          filter: `code=eq.${code}`,
+        },
+        (payload) => {
+          if (payload.new && handlers.onRoomUpdate) {
+            handlers.onRoomUpdate(payload.new);
+          }
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "tombala_players",
+          filter: `room_code=eq.${code}`,
+        },
+        async () => {
+          try {
+            const players = await fetchPlayers(code);
+            if (handlers.onPlayersUpdate) handlers.onPlayersUpdate(players);
+          } catch (_) {}
+        }
+      )
+      .subscribe((status) => {
+        if (handlers.onStatusChange) handlers.onStatusChange(status);
+      });
+
+    return activeChannel;
+  }
+
+  root.TombalaRealtime = {
+    normalizeCode,
+    sanitizeName,
+    fetchRoom,
+    fetchPlayers,
+    createRoom,
+    joinRoom,
+    updateRoomSettings,
+    startGame,
+    drawNumber,
+    swapPlayerCard,
+    updatePlayerMarked,
+    claimPrize,
+    startNewRound,
+    leaveRoom,
+    touchPlayer,
+    subscribeToRoom,
+    unsubscribe,
+  };
+})(window);

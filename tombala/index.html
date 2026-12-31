@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Canlı Tombala — Çok Oyunculu Oda Oyunu</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <canvas id="confettiCanvas" aria-hidden="true"></canvas>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">90</div>
+        <div>
+          <h1>Canlı Tombala</h1>
+          <p>Oda koduyla arkadaşlarınla gerçek zamanlı oyna</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btnSfx" class="icon-btn" type="button" title="Ses efektlerini aç/kapat" aria-label="Ses efektleri">
+          🔊
+        </button>
+        <button id="btnVoice" class="icon-btn" type="button" title="Sayıları Türkçe sesli oku" aria-label="Sesli okuma">
+          🗣️
+        </button>
+        <button id="btnTheme" class="icon-btn" type="button" title="Açık / koyu tema" aria-label="Tema değiştir">
+          🌙
+        </button>
+      </div>
+    </header>
+
+    <!-- GİRİŞ / LOBİ EKRANI -->
+    <main id="homeView" class="home-wrap">
+      <div id="resumeBanner" class="resume-banner hidden">
+        <div>
+          <strong id="resumeTitle">Önceki odan hazır</strong>
+          <span id="resumeSubtitle">Kaldığın kartla geri dönebilirsin</span>
+        </div>
+        <button id="btnResumeRoom" class="btn btn-ok btn-sm" type="button">Devam Et</button>
+      </div>
+
+      <section class="panel">
+        <div class="field">
+          <label for="inputPlayerName">Oyuncu Adın</label>
+          <input
+            id="inputPlayerName"
+            class="input"
+            type="text"
+            maxlength="24"
+            placeholder="Örn: Yusuf"
+            autocomplete="nickname"
+          />
+        </div>
+
+        <div class="field">
+          <label>Kart Rengin</label>
+          <div id="colorPicker" class="color-picker" role="radiogroup" aria-label="Kart rengi seç"></div>
+        </div>
+
+        <div class="tabs" role="tablist">
+          <button id="tabJoin" class="tab-btn active" type="button" role="tab" aria-selected="true">
+            Odaya Katıl
+          </button>
+          <button id="tabCreate" class="tab-btn" type="button" role="tab" aria-selected="false">
+            Yeni Oda Kur
+          </button>
+        </div>
+
+        <div id="panelJoin">
+          <div class="field">
+            <label for="inputRoomCode">6 Haneli Oda Numarası</label>
+            <input
+              id="inputRoomCode"
+              class="input input-code"
+              type="text"
+              inputmode="numeric"
+              maxlength="6"
+              placeholder="000000"
+              autocomplete="off"
+            />
+          </div>
+          <button id="btnJoinRoom" class="btn btn-primary btn-full" type="button">
+            Odaya Katıl
+          </button>
+        </div>
+
+        <div id="panelCreate" class="hidden">
+          <p style="margin: 0 0 14px; font-size: 0.88rem; color: var(--muted);">
+            Yeni bir 6 haneli oda numarası oluşturulur. Davet linkini veya kodu arkadaşlarına gönderip hemen başlayabilirsin.
+          </p>
+          <button id="btnCreateRoom" class="btn btn-primary btn-full" type="button">
+            Oda Oluştur ve Başla
+          </button>
+        </div>
+
+        <p id="homeError" class="error-text" role="alert"></p>
+      </section>
+    </main>
+
+    <!-- ODA VE OYUN EKRANI -->
+    <main id="roomView" class="hidden">
+      <section class="panel room-strip">
+        <div class="room-code-box">
+          <span style="font-size: 0.8rem; font-weight: 700; color: var(--subtle);">ODA KODU</span>
+          <button id="btnCopyCode" class="room-code-pill" type="button" title="Oda kodunu kopyala">000000</button>
+          <span class="status-chip">
+            <span id="connDot" class="dot"></span>
+            <span id="connLabel">Bağlanıyor...</span>
+          </span>
+          <span id="roundChip" class="status-chip">Tur 1</span>
+        </div>
+
+        <div class="room-share-actions">
+          <button id="btnCopyLink" class="btn btn-secondary btn-sm" type="button">🔗 Davet Linki</button>
+          <button id="btnShareWhatsApp" class="btn btn-secondary btn-sm" type="button">💬 WhatsApp</button>
+          <button id="btnLeaveRoom" class="btn btn-secondary btn-sm" type="button">Çıkış</button>
+        </div>
+      </section>
+
+      <div id="celebrationBanner" class="celebration-banner hidden" role="status"></div>
+
+      <div class="game-layout">
+        <!-- SOL / ANA ALAN -->
+        <div class="main-col">
+          <!-- LOBİ AYARLARI (Oyun başlamadan önce) -->
+          <section id="lobbyPanel" class="panel">
+            <div class="section-title">
+              <span>Oyun Lobisi</span>
+              <span id="lobbyStatusText" style="font-size: 0.8rem; color: var(--subtle);">Oyuncular bekleniyor</span>
+            </div>
+
+            <div id="hostSettingsBox" class="hidden">
+              <div class="settings-grid">
+                <div class="setting-item">
+                  <label for="selDrawMode">Çekiliş Modu</label>
+                  <select id="selDrawMode">
+                    <option value="manual">Manuel (Host çeker)</option>
+                    <option value="auto">Otomatik Zamanlayıcı</option>
+                  </select>
+                </div>
+
+                <div class="setting-item">
+                  <label for="selAutoInterval">Otomatik Süre</label>
+                  <select id="selAutoInterval">
+                    <option value="3">3 saniye</option>
+                    <option value="5" selected>5 saniye</option>
+                    <option value="7">7 saniye</option>
+                    <option value="10">10 saniye</option>
+                  </select>
+                </div>
+
+                <div class="setting-item">
+                  <label for="chkHostPlays">Oda kurucu da oynasın</label>
+                  <input id="chkHostPlays" type="checkbox" checked />
+                </div>
+
+                <div class="setting-item">
+                  <label for="chkAutoHint">Kaçırılan sayı ipucu</label>
+                  <input id="chkAutoHint" type="checkbox" />
+                </div>
+              </div>
+
+              <button id="btnStartGame" class="btn btn-primary btn-full" type="button">
+                🎲 Oyunu Başlat
+              </button>
+            </div>
+
+            <div id="guestLobbyNote" class="hidden" style="font-size: 0.9rem; color: var(--muted);">
+              Oda kurucusu oyunu başlattığında çekiliş otomatik olarak burada görünecek. Bu sırada aşağıdan kartını değiştirebilirsin.
+            </div>
+          </section>
+
+          <!-- CANLI ÇEKİLİŞ ALANI (Oyun aktif veya bittiğinde) -->
+          <section id="drawPanel" class="panel hidden">
+            <div class="draw-stage">
+              <div class="ball-wrap">
+                <div id="currentBall" class="current-ball">—</div>
+                <div class="draw-meta">
+                  <h2 id="drawHeadline">Torba hazır</h2>
+                  <p id="drawSubline">0 / 90 taş çekildi</p>
+                  <div id="recentBalls" class="recent-balls"></div>
+                </div>
+              </div>
+
+              <div id="hostGameControls" class="host-controls hidden">
+                <button id="btnDrawNext" class="btn btn-primary" type="button">🎱 Sayı Çek</button>
+                <button id="btnToggleAuto" class="btn btn-secondary hidden" type="button">▶ Oto Başlat</button>
+                <button id="btnNewRound" class="btn btn-ok hidden" type="button">🔄 Yeni Tur Başlat</button>
+              </div>
+            </div>
+
+            <div class="prizes-bar">
+              <div id="prizeCinko1" class="prize-slot">
+                <span class="prize-title">1. Çinko</span>
+                <span class="prize-winner">Henüz yok</span>
+              </div>
+              <div id="prizeCinko2" class="prize-slot">
+                <span class="prize-title">2. Çinko</span>
+                <span class="prize-winner">Henüz yok</span>
+              </div>
+              <div id="prizeTombala" class="prize-slot">
+                <span class="prize-title">Tombala</span>
+                <span class="prize-winner">Henüz yok</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- OYUNCU KARTI -->
+          <section class="panel">
+            <div class="card-header">
+              <div>
+                <h3>Senin Kartın</h3>
+                <span id="cardStats" class="card-stats">15 sayı kaldı</span>
+              </div>
+              <button id="btnSwapCard" class="btn btn-secondary btn-sm" type="button">🔀 Kartı Değiştir</button>
+            </div>
+
+            <div id="spectatorNote" class="spectator-note hidden">
+              Şu an yalnızca çekilişçi (izleyici) modundasın. İstersen lobi ayarlarından "Oda kurucu da oynasın" seçeneğini açabilirsin.
+            </div>
+
+            <div id="cardArea">
+              <div id="tombalaCardFrame" class="tombala-card-frame">
+                <div id="tombalaGrid" class="tombala-grid" role="grid" aria-label="Tombala kartı"></div>
+              </div>
+
+              <div class="claim-actions">
+                <button id="btnClaimCinko1" class="claim-btn" type="button" disabled>1. Çinko!</button>
+                <button id="btnClaimCinko2" class="claim-btn" type="button" disabled>2. Çinko!</button>
+                <button id="btnClaimTombala" class="claim-btn" type="button" disabled>🏆 TOMBALA!</button>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- SAĞ / YAN ALAN -->
+        <aside class="side-col">
+          <section class="panel">
+            <div class="section-title">
+              <span>Oyuncular</span>
+              <span id="playerCountChip" class="pill">0 kişi</span>
+            </div>
+            <div id="playerList" class="player-list"></div>
+          </section>
+
+          <section class="panel">
+            <div class="section-title">
+              <span>1–90 Çekilenler Panosu</span>
+              <button id="btnToggleBoard" class="btn btn-secondary btn-sm" type="button">Göster</button>
+            </div>
+            <div id="boardGrid" class="board-grid hidden"></div>
+          </section>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+  <script src="./js/card-engine.js"></script>
+  <script src="./js/audio.js"></script>
+  <script src="./js/realtime.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>

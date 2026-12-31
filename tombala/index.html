@@ -7,20 +7,49 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23dc2626'/%3E%3Ctext x='32' y='43' font-size='30' font-weight='900' font-family='Arial' fill='white' text-anchor='middle'%3E90%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="./style.css" />
 </head>
-<body>
+<body class="arcade-dark">
   <canvas id="confettiCanvas" aria-hidden="true"></canvas>
 
   <div class="app-shell">
+    <!-- ÜST ÇUBUK -->
     <header class="topbar">
-      <div class="brand">
-        <div class="brand-badge" aria-hidden="true">90</div>
-        <div>
-          <h1>Canlı Tombala</h1>
-          <p>Oda koduyla arkadaşlarınla gerçek zamanlı oyna</p>
+      <div class="topbar-left">
+        <div class="brand">
+          <div class="brand-crown" aria-hidden="true">👑</div>
+          <div class="brand-text">
+            <h1>TOMBALA</h1>
+          </div>
+        </div>
+
+        <!-- Oda Kodu Hapı (Sadece odadayken görünür) -->
+        <div id="topbarRoomGroup" class="topbar-room-group hidden">
+          <button id="btnCopyCode" class="room-code-pill" type="button" title="Oda kodunu kopyala">
+            <span class="pill-micro">Oda Kodu</span>
+            <strong id="roomCodeText">000000</strong>
+            <span aria-hidden="true">📋</span>
+          </button>
+          <span class="status-chip">
+            <span id="connDot" class="dot"></span>
+            <span id="connLabel">Bağlanıyor</span>
+          </span>
+          <span id="roundChip" class="status-chip">Tur 1</span>
+          <span id="lockChip" class="status-chip hidden">🔒 Şifreli</span>
         </div>
       </div>
 
       <div class="topbar-actions">
+        <span id="playerCapChip" class="cap-chip hidden" title="Odadaki oyuncu sayısı">
+          👥 <strong id="playerCapText">0/16</strong>
+        </span>
+        <button id="btnCopyLink" class="icon-btn host-share-btn hidden" type="button" title="Davet linkini kopyala" aria-label="Davet linki">
+          🔗
+        </button>
+        <button id="btnShareWhatsApp" class="icon-btn host-share-btn hidden" type="button" title="WhatsApp ile davet et" aria-label="WhatsApp">
+          📲
+        </button>
+        <button id="btnOpenRoomChat" class="icon-btn chat-trigger-btn hidden" type="button" title="Oda sohbeti" aria-label="Oda sohbeti">
+          💬 <span id="chatUnreadBadge" class="unread-badge hidden">0</span>
+        </button>
         <button id="btnLandscape" class="icon-btn hidden" type="button" title="Yatay / Dikey mod değiştir" aria-label="Yatay mod">
           🔄 Yatay
         </button>
@@ -30,13 +59,16 @@
         <button id="btnVoice" class="icon-btn" type="button" title="Sayıları Türkçe sesli oku" aria-label="Sesli okuma">
           🗣️
         </button>
-        <button id="btnTheme" class="icon-btn" type="button" title="Açık / koyu tema" aria-label="Tema değiştir">
-          🌙
+        <button id="btnTheme" class="icon-btn" type="button" title="Koyu / Açık tema" aria-label="Tema değiştir">
+          ☀️
+        </button>
+        <button id="btnLeaveRoom" class="icon-btn danger-btn hidden" type="button" title="Odadan çık" aria-label="Odadan çık">
+          🚪
         </button>
       </div>
     </header>
 
-    <!-- GİRİŞ / LOBİ EKRANI -->
+    <!-- GİRİŞ / GENEL LOBİ EKRANI -->
     <main id="homeView" class="home-wrap">
       <div id="resumeBanner" class="resume-banner hidden">
         <div>
@@ -47,7 +79,7 @@
       </div>
 
       <div id="statsBar" class="stats-bar hidden" aria-label="Kişisel istatistiklerin">
-        <span id="statGames">🎲 0 Oyun</span>
+        <span id="statGames">🎲 0 Tur</span>
         <span id="statCinko">✨ 0 Çinko</span>
         <span id="statTombala">🏆 0 Tombala</span>
       </div>
@@ -66,7 +98,7 @@
         </div>
 
         <div class="field">
-          <label>Kart Rengin — <span id="selectedColorName" style="color: var(--accent);">Klasik Kırmızı</span></label>
+          <label>Kart Rengin — <span id="selectedColorName" style="color: var(--gold);">Klasik Kırmızı</span></label>
           <div id="colorPicker" class="color-picker" role="radiogroup" aria-label="Kart rengi seç"></div>
         </div>
 
@@ -104,8 +136,8 @@
             />
           </div>
           <div class="home-action-stack">
-            <button id="btnJoinRoom" class="btn btn-primary btn-full" type="button">
-              Odaya Katıl
+            <button id="btnJoinRoom" class="btn btn-gold btn-full" type="button">
+              ▶ Odaya Katıl
             </button>
             <button id="btnQuickPlay" class="btn btn-secondary btn-full" type="button">
               ⚡ Hızlı Oyun (Açık Odaya Katıl)
@@ -129,8 +161,8 @@
             <label for="chkCreatePublic">Hızlı Oyun'da herkese açık olsun</label>
             <input id="chkCreatePublic" type="checkbox" checked />
           </div>
-          <button id="btnCreateRoom" class="btn btn-primary btn-full" type="button">
-            Oda Oluştur ve Başla
+          <button id="btnCreateRoom" class="btn btn-gold btn-full" type="button">
+            👑 Oda Oluştur ve Başla
           </button>
         </div>
 
@@ -165,35 +197,13 @@
             placeholder="Genel lobiye mesaj veya oda kodu yaz..."
             autocomplete="off"
           />
-          <button id="btnSendLobbyChat" class="btn btn-primary btn-sm" type="button">Gönder</button>
+          <button id="btnSendLobbyChat" class="btn btn-gold btn-sm" type="button">Gönder</button>
         </div>
       </section>
     </main>
 
-    <!-- ODA VE OYUN EKRANI -->
+    <!-- ODA VE OYUN EKRANI (FOTOĞRAFTAKİ ARENA DİZİLİŞİ) -->
     <main id="roomView" class="hidden">
-      <section class="panel room-strip">
-        <div class="room-code-box">
-          <span style="font-size: 0.8rem; font-weight: 700; color: var(--subtle);">ODA KODU</span>
-          <button id="btnCopyCode" class="room-code-pill" type="button" title="Oda kodunu kopyala">000000</button>
-          <span class="status-chip">
-            <span id="connDot" class="dot"></span>
-            <span id="connLabel">Bağlanıyor...</span>
-          </span>
-          <span id="roundChip" class="status-chip">Tur 1</span>
-          <span id="lockChip" class="status-chip hidden">🔒 Şifreli</span>
-        </div>
-
-        <div class="room-share-actions">
-          <button id="btnOpenRoomChat" class="btn btn-secondary btn-sm chat-trigger-btn" type="button">
-            💬 Sohbet <span id="chatUnreadBadge" class="unread-badge hidden">0</span>
-          </button>
-          <button id="btnCopyLink" class="btn btn-secondary btn-sm host-only-share hidden" type="button">🔗 Davet Linki</button>
-          <button id="btnShareWhatsApp" class="btn btn-secondary btn-sm host-only-share hidden" type="button">💬 WhatsApp</button>
-          <button id="btnLeaveRoom" class="btn btn-secondary btn-sm" type="button">Çıkış</button>
-        </div>
-      </section>
-
       <div id="rotateHintBanner" class="rotate-hint hidden">
         <span>📱 Daha rahat oynamak için telefonunu <strong>yatay</strong> çevirebilirsin</span>
         <button id="btnDismissRotate" class="btn btn-secondary btn-sm" type="button">Tamam</button>
@@ -202,12 +212,12 @@
       <div id="celebrationBanner" class="celebration-banner hidden" role="status"></div>
 
       <div class="game-layout">
-        <!-- SOL / ANA ALAN -->
+        <!-- SOL / ANA ARENA -->
         <div class="main-col">
           <!-- LOBİ AYARLARI (Oyun başlamadan önce) -->
           <section id="lobbyPanel" class="panel">
             <div class="section-title">
-              <span>Oyun Lobisi</span>
+              <span>🎮 Oyun Lobisi</span>
               <span id="lobbyStatusText" style="font-size: 0.8rem; color: var(--subtle);">Oyuncular bekleniyor</span>
             </div>
 
@@ -237,7 +247,7 @@
                 </div>
 
                 <div class="setting-item">
-                  <label for="chkAutoHint">Kaçırılan sayı ipucu</label>
+                  <label for="chkAutoHint">Aktif sayı ipucu</label>
                   <input id="chkAutoHint" type="checkbox" />
                 </div>
 
@@ -247,40 +257,67 @@
                 </div>
               </div>
 
-              <button id="btnStartGame" class="btn btn-primary btn-full" type="button">
-                🎲 Oyunu Başlat
+              <button id="btnStartGame" class="btn btn-gold btn-full" type="button">
+                ▶ Oyunu Başlat
               </button>
             </div>
 
             <div id="guestLobbyNote" class="hidden" style="display:flex;flex-direction:column;gap:10px;font-size:0.9rem;color:var(--muted);">
-              <span>Oda kurucusu oyunu başlattığında çekiliş otomatik olarak burada görünecek.</span>
+              <span>Oda kurucusu oyunu başlattığında çekiliş otomatik olarak burada başlayacak.</span>
               <button id="btnReadyToggle" class="btn btn-secondary btn-full" type="button">☐ Hazırım Olarak İşaretle</button>
             </div>
           </section>
 
-          <!-- CANLI ÇEKİLİŞ ALANI (Oyun aktif veya bittiğinde) -->
-          <section id="drawPanel" class="panel hidden">
-            <div class="draw-stage">
-              <div class="ball-wrap">
-                <div id="currentBall" class="current-ball">—</div>
-                <div class="draw-meta">
-                  <h2 id="drawHeadline">Torba hazır</h2>
-                  <p id="drawSubline">0 / 90 taş çekildi</p>
-                  <div id="recentBalls" class="recent-balls"></div>
+          <!-- CANLI ÇEKİLİŞ ARENASI (Fotoğraftaki 3'lü Merkez Sahne!) -->
+          <section id="drawPanel" class="arena-stage hidden">
+            <div class="arena-top-grid">
+              <!-- Sol Kutu: Çekilen Sayılar -->
+              <div class="arena-box panel-glass">
+                <div class="arena-box-title">
+                  <span>📊 Çekilen Sayılar</span>
+                  <button id="btnToggleBoard" class="mini-link-btn" type="button">1–90 Pano</button>
                 </div>
+                <div id="recentBalls" class="recent-balls"></div>
+                <p id="drawSubline" class="arena-subline">Toplam: 0 / 90</p>
               </div>
 
-              <div id="hostGameControls" class="host-controls hidden">
-                <button id="btnDrawNext" class="btn btn-primary" type="button">🎱 Sayı Çek</button>
-                <button id="btnToggleAuto" class="btn btn-secondary hidden" type="button">▶ Oto Başlat</button>
-                <button id="btnPauseGame" class="btn btn-secondary" type="button">⏸ Duraklat</button>
-                <button id="btnNewRound" class="btn btn-ok hidden" type="button">🔄 Yeni Tur Başlat</button>
+              <!-- Merkez: Kaide Üstünde Dev Parlayan Top -->
+              <div class="ball-pedestal-wrap">
+                <div class="ball-halo">
+                  <div id="currentBall" class="current-ball">—</div>
+                </div>
+                <div class="pedestal-base" aria-hidden="true"></div>
+                <div id="drawHeadline" class="arena-headline">İlk sayı bekleniyor...</div>
               </div>
+
+              <!-- Sağ Kutu: Kalan Süre -->
+              <div class="arena-box panel-glass timer-box">
+                <div class="arena-box-title">⏱️ Kalan Süre</div>
+                <div id="countdownClock" class="countdown-clock">--:--</div>
+                <div id="countdownSub" class="arena-subline">Manuel Çekim</div>
+              </div>
+            </div>
+
+            <!-- Host Kontrol Butonları (Fotoğraftaki Altın Sayı Çek + Duraklat) -->
+            <div id="hostGameControls" class="host-controls hidden">
+              <button id="btnDrawNext" class="btn btn-gold btn-draw-big" type="button">▶ Sayı Çek</button>
+              <button id="btnToggleAuto" class="btn btn-secondary hidden" type="button">▶ Oto Başlat</button>
+              <button id="btnPauseGame" class="btn btn-dark-pill" type="button">⏸ Duraklat</button>
+              <button id="btnNewRound" class="btn btn-ok hidden" type="button">🔄 Yeni Tur Başlat</button>
             </div>
           </section>
 
-          <!-- OYUNCU KARTI -->
-          <section class="panel">
+          <!-- 1-90 ÇEKİLENLER PANOSU (Açılır/Kapanır) -->
+          <section id="boardPanel" class="panel hidden">
+            <div class="section-title">
+              <span>1–90 Çekilenler Panosu</span>
+              <button id="btnCloseBoard" class="btn btn-secondary btn-sm" type="button">Kapat</button>
+            </div>
+            <div id="boardGrid" class="board-grid"></div>
+          </section>
+
+          <!-- OYUNCU KARTI (Fotoğraftaki Altın Çerçeveli Krem Kart) -->
+          <section class="card-stage-panel panel">
             <div class="card-header">
               <div>
                 <h3>Senin Kartın</h3>
@@ -307,22 +344,39 @@
           </section>
         </div>
 
-        <!-- SAĞ / YAN ALAN -->
+        <!-- SAĞ SÜTUN (Fotoğraftaki Oyuncular + Durumun İlerleme Kartı) -->
         <aside class="side-col">
           <section class="panel">
             <div class="section-title">
-              <span>Oyuncular & Durum</span>
+              <span>👥 Oyuncular</span>
               <span id="playerCountChip" class="pill">0 kişi</span>
             </div>
             <div id="playerList" class="player-list"></div>
           </section>
 
-          <section class="panel">
-            <div class="section-title">
-              <span>1–90 Çekilenler Panosu</span>
-              <button id="btnToggleBoard" class="btn btn-secondary btn-sm" type="button">Göster</button>
+          <!-- SAĞ ALT: DURUMUN (Fotoğraftaki 1. Çinko / 2. Çinko / Tombala İlerleme Barları) -->
+          <section id="progressCard" class="panel progress-card">
+            <div class="section-title" style="margin-bottom: 10px;">
+              <span>🏆 Durumun</span>
             </div>
-            <div id="boardGrid" class="board-grid hidden"></div>
+
+            <div class="prog-row">
+              <span class="prog-label">1. Çinko</span>
+              <span id="progIconC1" class="prog-dot">○</span>
+              <div class="prog-track"><div id="progBarC1" class="prog-fill green" style="width:0%"></div></div>
+            </div>
+
+            <div class="prog-row">
+              <span class="prog-label">2. Çinko</span>
+              <span id="progIconC2" class="prog-dot">○</span>
+              <div class="prog-track"><div id="progBarC2" class="prog-fill violet" style="width:0%"></div></div>
+            </div>
+
+            <div class="prog-row">
+              <span class="prog-label">Tombala</span>
+              <span id="progIconTom" class="prog-dot">○</span>
+              <div class="prog-track"><div id="progBarTom" class="prog-fill gold" style="width:0%"></div></div>
+            </div>
           </section>
         </aside>
       </div>
@@ -357,19 +411,23 @@
           placeholder="Mesaj yaz..."
           autocomplete="off"
         />
-        <button id="btnSendChat" class="btn btn-primary btn-sm" type="button">Gönder</button>
+        <button id="btnSendChat" class="btn btn-gold btn-sm" type="button">Gönder</button>
       </div>
     </div>
   </div>
 
-  <!-- TUR SONU KAZANANLAR ÖZETİ MODALI -->
+  <!-- TUR SONU KAZANANLAR ÖZETİ MODALI (+ Kazananın Kartı!) -->
   <div id="summaryModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="summaryTitle">
     <div class="modal-card panel">
-      <div class="section-title" style="margin-bottom: 14px;">
+      <div class="section-title" style="margin-bottom: 12px;">
         <span id="summaryTitle">🏆 Tur Sonu Kazananlar</span>
         <button id="btnCloseSummary" class="icon-btn" type="button" aria-label="Kapat">✕</button>
       </div>
       <div id="summaryWinners" class="summary-winners"></div>
+      <div id="summaryWinnerCardWrap" class="winner-card-wrap hidden">
+        <div class="winner-card-label">🏆 Kazananın Tombala Kartı</div>
+        <div id="summaryWinnerCardGrid" class="mini-winner-grid"></div>
+      </div>
       <div id="summaryStandings" class="summary-standings"></div>
       <div class="summary-actions">
         <button id="btnSummaryNewRound" class="btn btn-ok btn-full hidden" type="button">🔄 Yeni Tur Başlat</button>

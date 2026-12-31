@@ -46,6 +46,12 @@
         <button id="btnResumeRoom" class="btn btn-ok btn-sm" type="button">Devam Et</button>
       </div>
 
+      <div id="statsBar" class="stats-bar hidden" aria-label="Kişisel istatistiklerin">
+        <span id="statGames">🎲 0 Oyun</span>
+        <span id="statCinko">✨ 0 Çinko</span>
+        <span id="statTombala">🏆 0 Tombala</span>
+      </div>
+
       <section class="panel">
         <div class="field">
           <label for="inputPlayerName">Oyuncu Adın</label>
@@ -86,15 +92,43 @@
               autocomplete="off"
             />
           </div>
-          <button id="btnJoinRoom" class="btn btn-primary btn-full" type="button">
-            Odaya Katıl
-          </button>
+          <div id="joinPasswordWrap" class="field hidden">
+            <label for="inputJoinPassword">🔒 Oda Şifresi</label>
+            <input
+              id="inputJoinPassword"
+              class="input"
+              type="password"
+              maxlength="20"
+              placeholder="Oda şifresini gir"
+              autocomplete="off"
+            />
+          </div>
+          <div class="home-action-stack">
+            <button id="btnJoinRoom" class="btn btn-primary btn-full" type="button">
+              Odaya Katıl
+            </button>
+            <button id="btnQuickPlay" class="btn btn-secondary btn-full" type="button">
+              ⚡ Hızlı Oyun (Açık Odaya Katıl)
+            </button>
+          </div>
         </div>
 
         <div id="panelCreate" class="hidden">
-          <p style="margin: 0 0 14px; font-size: 0.88rem; color: var(--muted);">
-            Yeni bir 6 haneli oda numarası oluşturulur. Davet linkini veya kodu arkadaşlarına gönderip hemen başlayabilirsin.
-          </p>
+          <div class="field">
+            <label for="inputCreatePassword">🔒 Oda Şifresi (İsteğe bağlı)</label>
+            <input
+              id="inputCreatePassword"
+              class="input"
+              type="text"
+              maxlength="20"
+              placeholder="Boş bırakırsan şifresiz olur"
+              autocomplete="off"
+            />
+          </div>
+          <div class="setting-item" style="margin-bottom: 14px;">
+            <label for="chkCreatePublic">Hızlı Oyun'da herkese açık olsun</label>
+            <input id="chkCreatePublic" type="checkbox" checked />
+          </div>
           <button id="btnCreateRoom" class="btn btn-primary btn-full" type="button">
             Oda Oluştur ve Başla
           </button>
@@ -147,6 +181,7 @@
             <span id="connLabel">Bağlanıyor...</span>
           </span>
           <span id="roundChip" class="status-chip">Tur 1</span>
+          <span id="lockChip" class="status-chip hidden">🔒 Şifreli</span>
         </div>
 
         <div class="room-share-actions">
@@ -214,8 +249,9 @@
               </button>
             </div>
 
-            <div id="guestLobbyNote" class="hidden" style="font-size: 0.9rem; color: var(--muted);">
-              Oda kurucusu oyunu başlattığında çekiliş otomatik olarak burada görünecek. Bu sırada aşağıdan kartını değiştirebilirsin.
+            <div id="guestLobbyNote" class="hidden" style="display:flex;flex-direction:column;gap:10px;font-size:0.9rem;color:var(--muted);">
+              <span>Oda kurucusu oyunu başlattığında çekiliş otomatik olarak burada görünecek.</span>
+              <button id="btnReadyToggle" class="btn btn-secondary btn-full" type="button">☐ Hazırım Olarak İşaretle</button>
             </div>
           </section>
 
@@ -234,6 +270,7 @@
               <div id="hostGameControls" class="host-controls hidden">
                 <button id="btnDrawNext" class="btn btn-primary" type="button">🎱 Sayı Çek</button>
                 <button id="btnToggleAuto" class="btn btn-secondary hidden" type="button">▶ Oto Başlat</button>
+                <button id="btnPauseGame" class="btn btn-secondary" type="button">⏸ Duraklat</button>
                 <button id="btnNewRound" class="btn btn-ok hidden" type="button">🔄 Yeni Tur Başlat</button>
               </div>
             </div>

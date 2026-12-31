@@ -1331,6 +1331,57 @@ body.force-landscape .toast-container {
   gap: 8px;
 }
 
+.stats-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  text-align: center;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.home-action-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kick-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface-solid);
+  color: var(--danger);
+  font-size: 0.72rem;
+  font-weight: 900;
+  cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+}
+
+.kick-btn:hover {
+  background: var(--danger);
+  color: #fff;
+  border-color: var(--danger);
+}
+
+.pill-ready {
+  background: var(--ok-soft);
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.chat-panel {
+  border-top: 3px solid var(--accent-2);
+}
+
 /* 1-90 Board */
 .board-grid {
   display: grid;

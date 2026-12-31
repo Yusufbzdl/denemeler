@@ -6,6 +6,7 @@
 
   const SESSION_KEY = "tombala_session_v1";
   const THEME_KEY = "tombala_dark_theme";
+  const STATS_KEY = "tombala_player_stats_v1";
 
   const Engine = window.TombalaEngine;
   const AudioFX = window.TombalaAudio;
@@ -44,6 +45,10 @@
     resumeTitle: document.getElementById("resumeTitle"),
     resumeSubtitle: document.getElementById("resumeSubtitle"),
     btnResumeRoom: document.getElementById("btnResumeRoom"),
+    statsBar: document.getElementById("statsBar"),
+    statGames: document.getElementById("statGames"),
+    statCinko: document.getElementById("statCinko"),
+    statTombala: document.getElementById("statTombala"),
     inputPlayerName: document.getElementById("inputPlayerName"),
     selectedColorName: document.getElementById("selectedColorName"),
     colorPicker: document.getElementById("colorPicker"),
@@ -52,7 +57,12 @@
     panelJoin: document.getElementById("panelJoin"),
     panelCreate: document.getElementById("panelCreate"),
     inputRoomCode: document.getElementById("inputRoomCode"),
+    joinPasswordWrap: document.getElementById("joinPasswordWrap"),
+    inputJoinPassword: document.getElementById("inputJoinPassword"),
     btnJoinRoom: document.getElementById("btnJoinRoom"),
+    btnQuickPlay: document.getElementById("btnQuickPlay"),
+    inputCreatePassword: document.getElementById("inputCreatePassword"),
+    chkCreatePublic: document.getElementById("chkCreatePublic"),
     btnCreateRoom: document.getElementById("btnCreateRoom"),
     homeError: document.getElementById("homeError"),
     lobbyChatMessages: document.getElementById("lobbyChatMessages"),
@@ -69,6 +79,7 @@
     connDot: document.getElementById("connDot"),
     connLabel: document.getElementById("connLabel"),
     roundChip: document.getElementById("roundChip"),
+    lockChip: document.getElementById("lockChip"),
     rotateHintBanner: document.getElementById("rotateHintBanner"),
     btnDismissRotate: document.getElementById("btnDismissRotate"),
     celebrationBanner: document.getElementById("celebrationBanner"),
@@ -76,6 +87,7 @@
     lobbyStatusText: document.getElementById("lobbyStatusText"),
     hostSettingsBox: document.getElementById("hostSettingsBox"),
     guestLobbyNote: document.getElementById("guestLobbyNote"),
+    btnReadyToggle: document.getElementById("btnReadyToggle"),
     selDrawMode: document.getElementById("selDrawMode"),
     selAutoInterval: document.getElementById("selAutoInterval"),
     chkHostPlays: document.getElementById("chkHostPlays"),
@@ -90,6 +102,7 @@
     hostGameControls: document.getElementById("hostGameControls"),
     btnDrawNext: document.getElementById("btnDrawNext"),
     btnToggleAuto: document.getElementById("btnToggleAuto"),
+    btnPauseGame: document.getElementById("btnPauseGame"),
     btnNewRound: document.getElementById("btnNewRound"),
     cardStats: document.getElementById("cardStats"),
     btnSwapCard: document.getElementById("btnSwapCard"),
@@ -163,6 +176,42 @@
     try {
       localStorage.removeItem(SESSION_KEY);
     } catch (_) {}
+  }
+
+  function loadStats() {
+    try {
+      const raw = localStorage.getItem(STATS_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      return {
+        games: Number(parsed?.games || 0),
+        cinko: Number(parsed?.cinko || 0),
+        tombala: Number(parsed?.tombala || 0),
+      };
+    } catch (_) {
+      return { games: 0, cinko: 0, tombala: 0 };
+    }
+  }
+
+  function bumpStats(patch) {
+    const cur = loadStats();
+    const next = {
+      games: cur.games + (patch.games || 0),
+      cinko: cur.cinko + (patch.cinko || 0),
+      tombala: cur.tombala + (patch.tombala || 0),
+    };
+    try {
+      localStorage.setItem(STATS_KEY, JSON.stringify(next));
+    } catch (_) {}
+    renderStatsBar();
+  }
+
+  function renderStatsBar() {
+    const s = loadStats();
+    const hasAny = s.games > 0 || s.cinko > 0 || s.tombala > 0;
+    els.statsBar.classList.toggle("hidden", !hasAny);
+    els.statGames.textContent = `🎲 ${s.games} Tur`;
+    els.statCinko.textContent = `✨ ${s.cinko} Çinko`;
+    els.statTombala.textContent = `🏆 ${s.tombala} Tombala`;
   }
 
   function getInviteUrl(code) {
@@ -383,6 +432,7 @@
     // Üst şerit
     els.btnCopyCode.textContent = room.code;
     els.roundChip.textContent = `Tur ${room.round_number || 1}`;
+    els.lockChip.classList.toggle("hidden", !room.room_password);
 
     // Kart teması
     const theme = getThemeMeta(me.avatar_color);
@@ -419,12 +469,18 @@
         els.chkHostPlays.checked = settings.hostPlays !== false;
         els.chkAutoHint.checked = Boolean(settings.autoMarkHint);
         els.chkAllowCardSwap.checked = settings.allowCardSwap !== false;
+      } else {
+        const ready = Boolean(me.is_ready);
+        els.btnReadyToggle.textContent = ready ? "✅ Hazırım (İptal Et)" : "☐ Hazırım Olarak İşaretle";
+        els.btnReadyToggle.classList.toggle("btn-ok", ready);
+        els.btnReadyToggle.classList.toggle("btn-secondary", !ready);
       }
     } else {
       // Çekiliş alanı
       const drawn = room.drawn_numbers || [];
       const latest = room.current_number;
       const bagCycle = Number(settings.bagCycle || 1);
+      const isPaused = Boolean(settings.isPaused);
       els.currentBall.textContent = latest ? String(latest) : "—";
 
       if (isFinished) {
@@ -434,8 +490,12 @@
           : "Oyun tamamlandı";
         if (state.summaryShownForRound !== room.round_number) {
           state.summaryShownForRound = room.round_number;
+          bumpStats({ games: 1 });
           openSummaryModal();
         }
+      } else if (isPaused) {
+        stopAutoDraw();
+        els.drawHeadline.textContent = "⏸ Oyun Duraklatıldı";
       } else {
         els.drawHeadline.textContent = latest ? `Aktif Sayı: ${latest}` : "İlk sayı bekleniyor...";
       }
@@ -458,11 +518,14 @@
       els.hostGameControls.classList.toggle("hidden", !host);
       if (host) {
         els.btnDrawNext.classList.toggle("hidden", isFinished);
-        els.btnDrawNext.disabled = state.drawingBusy || isFinished;
+        els.btnDrawNext.disabled = state.drawingBusy || isFinished || isPaused;
 
-        const autoMode = settings.drawMode === "auto" && !isFinished;
+        const autoMode = settings.drawMode === "auto" && !isFinished && !isPaused;
         els.btnToggleAuto.classList.toggle("hidden", !autoMode);
-        els.btnToggleAuto.textContent = state.autoRunning ? "⏸ Duraklat" : "▶ Oto Başlat";
+        els.btnToggleAuto.textContent = state.autoRunning ? "⏸ Oto Durdur" : "▶ Oto Başlat";
+
+        els.btnPauseGame.classList.toggle("hidden", isFinished);
+        els.btnPauseGame.textContent = isPaused ? "▶ Devam Et" : "⏸ Duraklat";
 
         els.btnNewRound.classList.toggle("hidden", !isFinished);
       }
@@ -677,17 +740,41 @@
       }
 
       if (!p.is_spectator) {
-        const placed = Array.isArray(p.marked) ? p.marked.length : 0;
-        const cnt = document.createElement("span");
-        cnt.className = "pill pill-count";
-        cnt.textContent = `${placed}/15`;
-        cnt.title = `${placed} taş yerleştirdi`;
-        badges.appendChild(cnt);
+        if (state.room?.status === "lobby") {
+          const rBadge = document.createElement("span");
+          rBadge.className = "pill" + (p.is_ready || p.is_host ? " pill-ready" : "");
+          rBadge.textContent = p.is_ready || p.is_host ? "✓ Hazır" : "Bekliyor";
+          badges.appendChild(rBadge);
+        } else {
+          const placed = Array.isArray(p.marked) ? p.marked.length : 0;
+          const cnt = document.createElement("span");
+          cnt.className = "pill pill-count";
+          cnt.textContent = `${placed}/15`;
+          cnt.title = `${placed} taş yerleştirdi`;
+          badges.appendChild(cnt);
+        }
       } else if (p.is_host) {
         const h = document.createElement("span");
         h.className = "pill pill-host";
         h.textContent = "Kurucu";
         badges.appendChild(h);
+      }
+
+      // Host diğer oyuncuları çıkarabilir
+      if (isHost() && state.player && p.id !== state.player.id) {
+        const kickBtn = document.createElement("button");
+        kickBtn.type = "button";
+        kickBtn.className = "kick-btn";
+        kickBtn.title = `${p.name} oyuncusunu odadan çıkar`;
+        kickBtn.textContent = "✕";
+        kickBtn.addEventListener("click", async () => {
+          if (!confirm(`${p.name} odadan çıkarılsın mı?`)) return;
+          try {
+            await RT.kickPlayer(state.room.code, p.id, p.name, state.player.name);
+            showToast(`${p.name} odadan çıkarıldı.`);
+          } catch (_) {}
+        });
+        badges.appendChild(kickBtn);
       }
 
       row.appendChild(left);
@@ -875,14 +962,25 @@
         showToast(msg, "ok");
 
         if (ev.prize === "tombala") {
+          if (state.player && ev.player_id === state.player.id) bumpStats({ tombala: 1 });
           AudioFX.playTombala();
           AudioFX.speakText(`Tombala! Tebrikler ${ev.actor}`);
           launchConfetti(4000);
         } else {
+          if (state.player && ev.player_id === state.player.id) bumpStats({ cinko: 1 });
           AudioFX.playCinko();
           AudioFX.speakText(`${label}! Tebrikler ${ev.actor}`);
           launchConfetti(2000);
         }
+      } else if (ev.type === "player_kicked") {
+        if (state.player && ev.target_id === state.player.id) {
+          forceExitToHome("Oda kurucusu tarafından odadan çıkarıldın.");
+          return;
+        }
+      } else if (ev.type === "game_paused") {
+        showToast("⏸ Oyun oda kurucusu tarafından duraklatıldı.");
+      } else if (ev.type === "game_resumed") {
+        showToast("▶ Oyun devam ediyor!", "ok");
       } else if (ev.type === "bag_refilled") {
         showToast(`🔄 90 taş tamamlandı — kaçırılan sayılar için torba yeniden karıldı (${ev.cycle}. Döngü)!`, "ok");
       } else if (ev.type === "new_round") {
@@ -908,9 +1006,31 @@
       const updatedMe = players.find((p) => p.id === state.player.id);
       if (updatedMe) {
         state.player = updatedMe;
+      } else if (players.length > 0 && state.room) {
+        // Oyuncu odadan çıkarıldıysa ana ekrana dön
+        forceExitToHome("Odadan ayrıldın veya çıkarıldın.");
+        return;
       }
     }
     renderAll();
+  }
+
+  function forceExitToHome(reason) {
+    stopAutoDraw();
+    if (state.heartbeatTimer) clearInterval(state.heartbeatTimer);
+    RT.unsubscribe();
+    clearSession();
+    state.room = null;
+    state.player = null;
+    state.players = [];
+    exitLandscapeMode();
+    const cleanUrl = new URL(window.location.href);
+    cleanUrl.search = "";
+    window.history.replaceState({}, "", cleanUrl.toString());
+    els.roomView.classList.add("hidden");
+    els.homeView.classList.remove("hidden");
+    els.resumeBanner.classList.add("hidden");
+    if (reason) showToast(reason, "err");
   }
 
   /* -------------------- Kullanıcı Etkileşimleri -------------------- */
@@ -1071,6 +1191,22 @@
           syncChatUnreadBadge();
         }
       },
+      onMessagesSync: (allMsgs) => {
+        if (!Array.isArray(allMsgs)) return;
+        const prevIds = new Set(state.messages.map((m) => m.id));
+        const added = allMsgs.filter((m) => !prevIds.has(m.id));
+        if (added.length > 0) {
+          state.messages = allMsgs;
+          renderChatMessages();
+          if (!state.chatVisible) {
+            const others = added.filter((m) => !state.player || m.player_id !== state.player.id);
+            if (others.length > 0) {
+              state.unreadChatCount += others.length;
+              syncChatUnreadBadge();
+            }
+          }
+        }
+      },
       onStatusChange: (status) => {
         const online = status === "SUBSCRIBED";
         els.connDot.className = "dot " + (online ? "online" : status === "CHANNEL_ERROR" ? "offline" : "");
@@ -1126,6 +1262,8 @@
         const { room, player } = await RT.createRoom({
           playerName: els.inputPlayerName.value,
           avatarColor: state.selectedColor,
+          isPublic: els.chkCreatePublic.checked,
+          roomPassword: els.inputCreatePassword.value,
         });
         await enterRoom(room, player);
         showToast(`Oda ${room.code} oluşturuldu!`, "ok");
@@ -1148,7 +1286,10 @@
           playerName: els.inputPlayerName.value,
           avatarColor: state.selectedColor,
           existingPlayerId: existingId,
+          password: els.inputJoinPassword.value,
         });
+        els.joinPasswordWrap.classList.add("hidden");
+        els.inputJoinPassword.value = "";
         await enterRoom(room, player);
         if (reconnected) {
           showToast("Kaldığın kartla odaya geri döndün!", "ok");
@@ -1158,9 +1299,48 @@
           showToast(`Oda ${room.code} katıldın!`, "ok");
         }
       } catch (err) {
+        if (err && (err.code === "PASSWORD_REQUIRED" || err.code === "PASSWORD_INVALID")) {
+          els.joinPasswordWrap.classList.remove("hidden");
+          els.inputJoinPassword.focus();
+        }
         els.homeError.textContent = err.message || "Odaya katılınamadı.";
       } finally {
         els.btnJoinRoom.disabled = false;
+      }
+    });
+
+    els.btnQuickPlay.addEventListener("click", async () => {
+      els.homeError.textContent = "";
+      const name = RT.sanitizeName(els.inputPlayerName.value);
+      if (!name) {
+        els.homeError.textContent = "Hızlı oyun için önce oyuncu adını gir.";
+        els.inputPlayerName.focus();
+        return;
+      }
+      els.btnQuickPlay.disabled = true;
+      try {
+        const openRoom = await RT.findQuickPlayRoom();
+        if (openRoom) {
+          const { room, player } = await RT.joinRoom({
+            roomCode: openRoom.code,
+            playerName: name,
+            avatarColor: state.selectedColor,
+          });
+          await enterRoom(room, player);
+          showToast(`⚡ Açık oda ${room.code} bulundu, katıldın!`, "ok");
+        } else {
+          const { room, player } = await RT.createRoom({
+            playerName: name,
+            avatarColor: state.selectedColor,
+            isPublic: true,
+          });
+          await enterRoom(room, player);
+          showToast(`⚡ Açık oda yoktu, senin için ${room.code} oluşturuldu!`, "ok");
+        }
+      } catch (err) {
+        els.homeError.textContent = err.message || "Hızlı oyun başlatılamadı.";
+      } finally {
+        els.btnQuickPlay.disabled = false;
       }
     });
 
@@ -1320,8 +1500,7 @@
       if (!state.room || !state.player || state.room.status !== "lobby") return;
       els.btnSwapCard.disabled = true;
       try {
-        const newCard = Engine.generateTombalaCard();
-        const updated = await RT.swapPlayerCard(state.player.id, newCard);
+        const updated = await RT.swapPlayerCard(state.player.id, state.room.code);
         state.player = updated;
         AudioFX.playMark();
         renderPlayerCard();
@@ -1331,6 +1510,29 @@
       } finally {
         els.btnSwapCard.disabled = false;
       }
+    });
+
+    els.btnReadyToggle.addEventListener("click", async () => {
+      if (!state.player || !state.room || state.room.status !== "lobby") return;
+      els.btnReadyToggle.disabled = true;
+      try {
+        const updated = await RT.togglePlayerReady(state.player.id, !state.player.is_ready);
+        state.player = updated;
+        renderAll();
+      } catch (_) {}
+      finally {
+        els.btnReadyToggle.disabled = false;
+      }
+    });
+
+    els.btnPauseGame.addEventListener("click", async () => {
+      if (!isHost() || !state.room || state.room.status !== "playing") return;
+      const nextPaused = !Boolean(state.room.settings?.isPaused);
+      if (nextPaused) stopAutoDraw();
+      try {
+        const updated = await RT.togglePauseGame(state.room.code, nextPaused, state.player.name);
+        if (updated) handleRoomUpdateFromServer(updated);
+      } catch (_) {}
     });
 
     els.btnClaimCinko1.addEventListener("click", () => handleClaim("cinko1"));
@@ -1452,7 +1654,9 @@
         els.inputPlayerName.focus();
       }
     }
-    // Genel lobi sohbetini başlat
+    renderStatsBar();
+
+    // Genel lobi sohbetini başlat (WebSocket + yedek senkronizasyon)
     RT.fetchLobbyMessages()
       .then((msgs) => {
         state.lobbyMessages = msgs;
@@ -1460,12 +1664,23 @@
       })
       .catch(() => {});
 
-    RT.subscribeToLobbyChat((msg) => {
-      if (!msg || state.lobbyMessages.some((m) => m.id === msg.id)) return;
-      state.lobbyMessages.push(msg);
-      if (state.lobbyMessages.length > 60) state.lobbyMessages.shift();
-      renderLobbyChatMessages();
-    });
+    RT.subscribeToLobbyChat(
+      (msg) => {
+        if (!msg || state.lobbyMessages.some((m) => m.id === msg.id)) return;
+        state.lobbyMessages.push(msg);
+        if (state.lobbyMessages.length > 60) state.lobbyMessages.shift();
+        renderLobbyChatMessages();
+      },
+      (allMsgs) => {
+        if (!Array.isArray(allMsgs)) return;
+        const prevLast = state.lobbyMessages[state.lobbyMessages.length - 1]?.id;
+        const nextLast = allMsgs[allMsgs.length - 1]?.id;
+        if (prevLast !== nextLast || state.lobbyMessages.length !== allMsgs.length) {
+          state.lobbyMessages = allMsgs;
+          renderLobbyChatMessages();
+        }
+      }
+    );
   }
 
   boot();

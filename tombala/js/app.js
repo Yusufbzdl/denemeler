@@ -35,6 +35,7 @@
     resumeSubtitle: document.getElementById("resumeSubtitle"),
     btnResumeRoom: document.getElementById("btnResumeRoom"),
     inputPlayerName: document.getElementById("inputPlayerName"),
+    selectedColorName: document.getElementById("selectedColorName"),
     colorPicker: document.getElementById("colorPicker"),
     tabJoin: document.getElementById("tabJoin"),
     tabCreate: document.getElementById("tabCreate"),
@@ -63,6 +64,7 @@
     selAutoInterval: document.getElementById("selAutoInterval"),
     chkHostPlays: document.getElementById("chkHostPlays"),
     chkAutoHint: document.getElementById("chkAutoHint"),
+    chkAllowCardSwap: document.getElementById("chkAllowCardSwap"),
     btnStartGame: document.getElementById("btnStartGame"),
     drawPanel: document.getElementById("drawPanel"),
     currentBall: document.getElementById("currentBall"),
@@ -239,17 +241,26 @@
 
   function initColorPicker() {
     els.colorPicker.innerHTML = "";
+    const activeTheme = getThemeMeta(state.selectedColor);
+    if (els.selectedColorName) {
+      els.selectedColorName.textContent = activeTheme.label;
+      els.selectedColorName.style.color = activeTheme.bg;
+    }
     Engine.CARD_THEMES.forEach((theme) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "color-dot" + (theme.id === state.selectedColor ? " selected" : "");
-      btn.style.background = theme.bg;
+      btn.style.background = `linear-gradient(135deg, ${theme.bg}, ${theme.bg2 || theme.bg})`;
       btn.title = theme.label;
       btn.setAttribute("aria-label", theme.label);
       btn.addEventListener("click", () => {
         state.selectedColor = theme.id;
         Array.from(els.colorPicker.children).forEach((c) => c.classList.remove("selected"));
         btn.classList.add("selected");
+        if (els.selectedColorName) {
+          els.selectedColorName.textContent = theme.label;
+          els.selectedColorName.style.color = theme.bg;
+        }
       });
       els.colorPicker.appendChild(btn);
     });
@@ -307,12 +318,16 @@
     // Kart teması
     const theme = getThemeMeta(me.avatar_color);
     els.tombalaCardFrame.style.setProperty("--card-theme", theme.bg);
+    els.tombalaCardFrame.style.setProperty("--card-theme-2", theme.bg2 || theme.bg);
 
     // Lobi vs Oyun görünümü
     const inLobby = room.status === "lobby";
     const isFinished = room.status === "finished";
     els.lobbyPanel.classList.toggle("hidden", !inLobby);
     els.drawPanel.classList.toggle("hidden", inLobby);
+    if (inLobby) {
+      els.celebrationBanner.classList.add("hidden");
+    }
 
     if (inLobby) {
       stopAutoDraw();
@@ -325,6 +340,7 @@
         els.selAutoInterval.value = String(settings.autoIntervalSec || 5);
         els.chkHostPlays.checked = settings.hostPlays !== false;
         els.chkAutoHint.checked = Boolean(settings.autoMarkHint);
+        els.chkAllowCardSwap.checked = settings.allowCardSwap !== false;
       }
     } else {
       // Çekiliş alanı
@@ -373,9 +389,10 @@
 
     // İzleyici mi?
     const spectator = Boolean(me.is_spectator);
+    const canSwap = inLobby && settings.allowCardSwap !== false;
     els.spectatorNote.classList.toggle("hidden", !spectator);
     els.cardArea.classList.toggle("hidden", spectator);
-    els.btnSwapCard.classList.toggle("hidden", spectator || !inLobby);
+    els.btnSwapCard.classList.toggle("hidden", spectator || !canSwap);
 
     if (!spectator) {
       renderPlayerCard();
@@ -483,7 +500,14 @@
 
       const nameEl = document.createElement("div");
       nameEl.className = "player-name";
-      nameEl.textContent = p.name + (state.player && p.id === state.player.id ? " (Sen)" : "");
+      const lastSeenMs = p.last_seen_at ? Date.now() - new Date(p.last_seen_at).getTime() : 999999;
+      const pDot = document.createElement("span");
+      pDot.className = "presence-dot" + (lastSeenMs < 75000 ? " active" : "");
+      pDot.title = lastSeenMs < 75000 ? "Çevrimiçi" : "Uzakta";
+      const nameSpan = document.createElement("span");
+      nameSpan.textContent = p.name + (state.player && p.id === state.player.id ? " (Sen)" : "");
+      nameEl.appendChild(pDot);
+      nameEl.appendChild(nameSpan);
 
       const subEl = document.createElement("div");
       subEl.className = "player-sub";
@@ -748,6 +772,18 @@
       els.inputRoomCode.value = RT.normalizeCode(els.inputRoomCode.value);
     });
 
+    const handleEnterSubmit = (e) => {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      if (els.tabJoin.classList.contains("active")) {
+        els.btnJoinRoom.click();
+      } else {
+        els.btnCreateRoom.click();
+      }
+    };
+    els.inputPlayerName.addEventListener("keydown", handleEnterSubmit);
+    els.inputRoomCode.addEventListener("keydown", handleEnterSubmit);
+
     els.btnCreateRoom.addEventListener("click", async () => {
       els.homeError.textContent = "";
       els.btnCreateRoom.disabled = true;
@@ -779,7 +815,13 @@
           existingPlayerId: existingId,
         });
         await enterRoom(room, player);
-        showToast(reconnected ? "Kaldığın kartla odaya geri döndün!" : `Oda ${room.code} katıldın!`, "ok");
+        if (reconnected) {
+          showToast("Kaldığın kartla odaya geri döndün!", "ok");
+        } else if (room.status === "playing") {
+          showToast("Oyun devam ediyor! Çekilen sayıları kartında işaretleyip katılabilirsin.", "ok");
+        } else {
+          showToast(`Oda ${room.code} katıldın!`, "ok");
+        }
       } catch (err) {
         els.homeError.textContent = err.message || "Odaya katılınamadı.";
       } finally {
@@ -871,6 +913,7 @@
         autoIntervalSec: Number(els.selAutoInterval.value) || 5,
         hostPlays: els.chkHostPlays.checked,
         autoMarkHint: els.chkAutoHint.checked,
+        allowCardSwap: els.chkAllowCardSwap.checked,
       };
       try {
         const updated = await RT.updateRoomSettings(state.room.code, nextSettings, state.player.id);
@@ -886,9 +929,15 @@
     els.selAutoInterval.addEventListener("change", pushSettings);
     els.chkHostPlays.addEventListener("change", pushSettings);
     els.chkAutoHint.addEventListener("change", pushSettings);
+    els.chkAllowCardSwap.addEventListener("change", pushSettings);
 
     els.btnStartGame.addEventListener("click", async () => {
       if (!isHost() || !state.room) return;
+      const activePlayers = (state.players || []).filter((p) => !p.is_spectator);
+      if (activePlayers.length === 0) {
+        showToast("Oyunu başlatmak için en az 1 aktif oyuncu gerekli.", "err");
+        return;
+      }
       els.btnStartGame.disabled = true;
       try {
         const updated = await RT.startGame(state.room.code, state.player.name);

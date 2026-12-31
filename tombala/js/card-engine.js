@@ -27,14 +27,22 @@
   ];
 
   const CARD_THEMES = [
-    { id: "crimson", label: "Klasik Kırmızı", bg: "#dc2626", soft: "#fee2e2" },
-    { id: "cobalt", label: "Deniz Mavisi", bg: "#2563eb", soft: "#dbeafe" },
-    { id: "emerald", label: "Zümrüt Yeşili", bg: "#059669", soft: "#d1fae5" },
-    { id: "amber", label: "Altın Sarısı", bg: "#d97706", soft: "#fef3c7" },
-    { id: "violet", label: "Kraliyet Moru", bg: "#7c3aed", soft: "#ede9fe" },
-    { id: "teal", label: "Turkuaz", bg: "#0d9488", soft: "#ccfbf1" },
-    { id: "rose", label: "Gül Kurusu", bg: "#e11d48", soft: "#ffe4e6" },
-    { id: "indigo", label: "Gece Mavisi", bg: "#4f46e5", soft: "#e0e7ff" },
+    { id: "crimson", label: "Klasik Kırmızı", bg: "#dc2626", bg2: "#991b1b", soft: "#fee2e2" },
+    { id: "cobalt", label: "Deniz Mavisi", bg: "#2563eb", bg2: "#1d4ed8", soft: "#dbeafe" },
+    { id: "emerald", label: "Zümrüt Yeşili", bg: "#059669", bg2: "#047857", soft: "#d1fae5" },
+    { id: "amber", label: "Altın Sarısı", bg: "#d97706", bg2: "#b45309", soft: "#fef3c7" },
+    { id: "violet", label: "Kraliyet Moru", bg: "#7c3aed", bg2: "#5b21b6", soft: "#ede9fe" },
+    { id: "teal", label: "Turkuaz", bg: "#0d9488", bg2: "#0f766e", soft: "#ccfbf1" },
+    { id: "rose", label: "Gül Kurusu", bg: "#e11d48", bg2: "#be123c", soft: "#ffe4e6" },
+    { id: "indigo", label: "Gece Mavisi", bg: "#4f46e5", bg2: "#3730a3", soft: "#e0e7ff" },
+    { id: "coral", label: "Mercan Turuncu", bg: "#f97316", bg2: "#c2410c", soft: "#ffedd5" },
+    { id: "sky", label: "Gökyüzü Mavisi", bg: "#0284c7", bg2: "#0369a1", soft: "#e0f2fe" },
+    { id: "lime", label: "Fıstık Yeşili", bg: "#65a30d", bg2: "#4d7c0f", soft: "#ecfccb" },
+    { id: "fuchsia", label: "Fuşya Pembe", bg: "#c026d3", bg2: "#86198f", soft: "#fae8ff" },
+    { id: "bronze", label: "Bakır Bronz", bg: "#b45309", bg2: "#78350f", soft: "#fef3c7" },
+    { id: "slate", label: "Antrasit Gri", bg: "#334155", bg2: "#1e293b", soft: "#e2e8f0" },
+    { id: "plum", label: "Mürdüm Eriği", bg: "#9333ea", bg2: "#6b21a8", soft: "#f3e8ff" },
+    { id: "mint", label: "Nane Yeşili", bg: "#10b981", bg2: "#047857", soft: "#d1fae5" },
   ];
 
   function randomInt(maxExclusive) {
@@ -289,7 +297,7 @@
       completedRowsByDraw,
       completedRowsByMark,
       canClaimCinko1: !safeClaims.cinko1 && markRowCount >= 1,
-      canClaimCinko2: !safeClaims.cinko2 && markRowCount >= 2,
+      canClaimCinko2: Boolean(safeClaims.cinko1) && !safeClaims.cinko2 && markRowCount >= 2,
       canClaimTombala: !safeClaims.tombala && markRowCount === 3,
     };
   }

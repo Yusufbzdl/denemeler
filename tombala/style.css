@@ -248,17 +248,26 @@ body {
 }
 
 .color-picker {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
   gap: 8px;
 }
 
+@media (max-width: 420px) {
+  .color-picker {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
 .color-dot {
-  width: 34px;
-  height: 34px;
+  width: 100%;
+  aspect-ratio: 1;
+  max-width: 38px;
+  justify-self: center;
   border-radius: 50%;
   border: 3px solid transparent;
   cursor: pointer;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.16);
   transition: transform 0.14s ease, border-color 0.14s ease;
 }
 
@@ -601,8 +610,8 @@ body {
 .tombala-card-frame {
   padding: 8px;
   border-radius: 18px;
-  background: var(--card-theme);
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+  background: linear-gradient(135deg, var(--card-theme), var(--card-theme-2, var(--card-theme)));
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
 }
 
 .tombala-grid {
@@ -843,6 +852,21 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.presence-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--subtle);
+  flex-shrink: 0;
+}
+
+.presence-dot.active {
+  background: var(--ok);
 }
 
 .player-sub {

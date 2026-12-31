@@ -261,8 +261,9 @@
         },
       })
       .eq("code", code)
+      .eq("updated_at", freshRoom.updated_at)
       .select("*")
-      .single();
+      .maybeSingle();
 
     if (error) throw error;
     return data;
@@ -349,10 +350,14 @@
         },
       })
       .eq("code", code)
+      .eq("updated_at", freshRoom.updated_at)
       .select("*")
-      .single();
+      .maybeSingle();
 
     if (roomErr) throw roomErr;
+    if (!updatedRoom) {
+      return { ok: false, reason: "Oda durumu az önce güncellendi, lütfen tekrar dene." };
+    }
 
     const scorePatch = {};
     if (type === "cinko1") scorePatch.score_cinko1 = (player.score_cinko1 || 0) + 1;

@@ -127,6 +127,9 @@
     btnClaimTombala: document.getElementById("btnClaimTombala"),
     playerCountChip: document.getElementById("playerCountChip"),
     playerList: document.getElementById("playerList"),
+    sideTabPlayers: document.getElementById("sideTabPlayers"),
+    sideTabChat: document.getElementById("sideTabChat"),
+    sideChatBadge: document.getElementById("sideChatBadge"),
     btnOpenRoomChat: document.getElementById("btnOpenRoomChat"),
     chatModal: document.getElementById("chatModal"),
     btnCloseChatModal: document.getElementById("btnCloseChatModal"),
@@ -144,6 +147,7 @@
     progIconTom: document.getElementById("progIconTom"),
     progBarTom: document.getElementById("progBarTom"),
     summaryModal: document.getElementById("summaryModal"),
+    summaryWinnerHero: document.getElementById("summaryWinnerHero"),
     summaryWinners: document.getElementById("summaryWinners"),
     summaryWinnerCardWrap: document.getElementById("summaryWinnerCardWrap"),
     summaryWinnerCardGrid: document.getElementById("summaryWinnerCardGrid"),
@@ -642,9 +646,29 @@
       els.summaryWinners.appendChild(div);
     });
 
-    // Kazananın gerçek 3x9 Tombala Kartını göster
+    // Kazananın avatarı, adı ve gerçek 3x9 Tombala Kartını göster
     const winnerId = claims.tombala?.player_id;
     const winnerPlayer = winnerId ? (state.players || []).find((p) => p.id === winnerId) : null;
+    if (winnerPlayer) {
+      els.summaryWinnerHero.classList.remove("hidden");
+      els.summaryWinnerHero.innerHTML = "";
+      const av = document.createElement("div");
+      av.className = "avatar";
+      av.style.background = getThemeMeta(winnerPlayer.avatar_color).bg;
+      av.textContent = (winnerPlayer.name || "?").trim().charAt(0).toUpperCase();
+      const txt = document.createElement("div");
+      const strong = document.createElement("strong");
+      strong.textContent = `🏆 ${winnerPlayer.name} — TOMBALA!`;
+      const sub = document.createElement("span");
+      sub.textContent = `Tur ${state.room.round_number || 1} Şampiyonu • 15 / 15`;
+      txt.appendChild(strong);
+      txt.appendChild(sub);
+      els.summaryWinnerHero.appendChild(av);
+      els.summaryWinnerHero.appendChild(txt);
+    } else {
+      els.summaryWinnerHero.classList.add("hidden");
+    }
+
     if (winnerPlayer && Array.isArray(winnerPlayer.card)) {
       els.summaryWinnerCardWrap.classList.remove("hidden");
       els.summaryWinnerCardGrid.innerHTML = "";
@@ -936,6 +960,10 @@
     const hasUnread = !state.chatVisible && state.unreadChatCount > 0;
     els.chatUnreadBadge.classList.toggle("hidden", !hasUnread);
     els.chatUnreadBadge.textContent = String(state.unreadChatCount);
+    if (els.sideChatBadge) {
+      els.sideChatBadge.classList.toggle("hidden", !hasUnread);
+      els.sideChatBadge.textContent = String(state.unreadChatCount);
+    }
   }
 
   function renderLobbyChatMessages() {
@@ -1043,11 +1071,14 @@
     const prevNumber = state.room ? state.room.current_number : null;
     state.room = newRoom;
 
-    // Yeni sayı çekildiyse animasyon + ses + sesli okuma
+    // Yeni sayı çekildiyse dönen top animasyonu + titreşim + ses + sesli okuma
     if (newRoom.current_number && newRoom.current_number !== prevNumber) {
       els.currentBall.classList.remove("pop");
       void els.currentBall.offsetWidth;
       els.currentBall.classList.add("pop");
+      if (navigator.vibrate) {
+        try { navigator.vibrate(30); } catch (_) {}
+      }
       AudioFX.playDraw();
       if (state.lastSpokenNumber !== newRoom.current_number) {
         state.lastSpokenNumber = newRoom.current_number;
@@ -1073,6 +1104,9 @@
 
         if (ev.prize === "tombala") {
           if (state.player && ev.player_id === state.player.id) bumpStats({ tombala: 1 });
+          if (navigator.vibrate) {
+            try { navigator.vibrate([70, 40, 120]); } catch (_) {}
+          }
           AudioFX.playTombala();
           AudioFX.speakText(`Tombala! Tebrikler ${ev.actor}`);
           launchConfetti(4000);
@@ -1737,13 +1771,20 @@
       els.boardPanel.classList.add("hidden");
     });
 
-    els.btnOpenRoomChat.addEventListener("click", () => {
+    const openChatModal = () => {
       state.chatVisible = true;
       els.chatModal.classList.remove("hidden");
       state.unreadChatCount = 0;
       syncChatUnreadBadge();
       renderChatMessages();
       els.inputChatMsg.focus();
+    };
+
+    els.btnOpenRoomChat.addEventListener("click", openChatModal);
+    els.sideTabChat.addEventListener("click", openChatModal);
+    els.sideTabPlayers.addEventListener("click", () => {
+      els.sideTabPlayers.classList.add("active");
+      els.sideTabChat.classList.remove("active");
     });
 
     els.btnCloseChatModal.addEventListener("click", () => {

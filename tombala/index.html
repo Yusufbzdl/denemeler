@@ -369,12 +369,16 @@
           </section>
         </div>
 
-        <!-- SAĞ SÜTUN (Fotoğraftaki Oyuncular + Durumun İlerleme Kartı) -->
+        <!-- SAĞ SÜTUN (OYUNCULAR | SOHBET Sekmeli + Durumun İlerleme Kartı) -->
         <aside class="side-col">
           <section class="panel">
-            <div class="section-title">
-              <span>👥 Oyuncular</span>
-              <span id="playerCountChip" class="pill">0 kişi</span>
+            <div class="side-tabs" role="tablist">
+              <button id="sideTabPlayers" class="side-tab-btn active" type="button" role="tab" aria-selected="true">
+                👥 Oyuncular <span id="playerCountChip" class="pill" style="padding:1px 6px;">0</span>
+              </button>
+              <button id="sideTabChat" class="side-tab-btn" type="button" role="tab" aria-selected="false">
+                💬 Sohbet <span id="sideChatBadge" class="unread-badge hidden">0</span>
+              </button>
             </div>
             <div id="playerList" class="player-list"></div>
           </section>
@@ -448,6 +452,7 @@
         <span id="summaryTitle">🏆 Tur Sonu Kazananlar</span>
         <button id="btnCloseSummary" class="icon-btn" type="button" aria-label="Kapat">✕</button>
       </div>
+      <div id="summaryWinnerHero" class="winner-hero hidden"></div>
       <div id="summaryWinners" class="summary-winners"></div>
       <div id="summaryWinnerCardWrap" class="winner-card-wrap hidden">
         <div class="winner-card-label">🏆 Kazananın Tombala Kartı</div>

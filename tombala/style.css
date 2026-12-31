@@ -935,6 +935,187 @@ body {
   }
 }
 
+/* Zorunlu 90 derece sağa döndürülmüş mobil yatay oyun modu (iOS Safari + tüm mobil tarayıcılar) */
+body.force-landscape {
+  padding: 0;
+  overflow: hidden;
+}
+
+body.force-landscape .rotate-hint {
+  display: none !important;
+}
+
+body.force-landscape .app-shell {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vh;
+  width: 100dvh;
+  height: 100vw;
+  max-width: none;
+  margin: 0;
+  padding: 8px 12px 14px;
+  gap: 8px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  transform: rotate(90deg) translateY(-100%);
+  transform-origin: top left;
+  -webkit-overflow-scrolling: touch;
+}
+
+body.force-landscape .topbar {
+  gap: 6px;
+}
+
+body.force-landscape .icon-btn {
+  height: 30px;
+  min-width: 30px;
+  padding: 0 8px;
+  font-size: 0.78rem;
+  border-radius: 9px;
+}
+
+body.force-landscape .brand-badge {
+  width: 28px;
+  height: 28px;
+  font-size: 0.82rem;
+  border-radius: 8px;
+}
+
+body.force-landscape .brand h1 {
+  font-size: 0.9rem;
+}
+
+body.force-landscape .brand p {
+  display: none;
+}
+
+body.force-landscape .panel {
+  padding: 7px 10px;
+  border-radius: 12px;
+}
+
+body.force-landscape .room-strip {
+  padding: 5px 10px;
+}
+
+body.force-landscape .room-code-pill {
+  font-size: 0.92rem;
+  padding: 2px 8px;
+}
+
+body.force-landscape .status-chip {
+  font-size: 0.7rem;
+  padding: 2px 7px;
+}
+
+body.force-landscape .btn-sm {
+  height: 28px;
+  padding: 0 9px;
+  font-size: 0.74rem;
+}
+
+body.force-landscape .game-layout {
+  grid-template-columns: minmax(0, 1.65fr) minmax(220px, 0.95fr);
+  gap: 8px;
+}
+
+body.force-landscape .main-col,
+body.force-landscape .side-col {
+  gap: 7px;
+}
+
+body.force-landscape .current-ball {
+  width: 44px;
+  height: 44px;
+  font-size: 1.25rem;
+}
+
+body.force-landscape .draw-meta h2 {
+  font-size: 0.88rem;
+}
+
+body.force-landscape .draw-meta p {
+  font-size: 0.74rem;
+  margin-top: 1px;
+}
+
+body.force-landscape .recent-balls {
+  margin-top: 3px;
+  gap: 4px;
+}
+
+body.force-landscape .mini-ball {
+  width: 22px;
+  height: 22px;
+  font-size: 0.68rem;
+}
+
+body.force-landscape .card-header {
+  margin-bottom: 5px;
+}
+
+body.force-landscape .card-header h3 {
+  font-size: 0.86rem;
+}
+
+body.force-landscape .card-stats {
+  font-size: 0.74rem;
+}
+
+body.force-landscape .tombala-card-frame {
+  padding: 5px;
+  border-radius: 12px;
+}
+
+body.force-landscape .tombala-grid {
+  gap: 3px;
+  padding: 3px;
+}
+
+body.force-landscape .t-cell {
+  aspect-ratio: auto;
+  height: 36px;
+  min-height: 34px;
+  font-size: 0.96rem;
+  border-radius: 7px;
+}
+
+body.force-landscape .claim-actions {
+  margin-top: 6px;
+  gap: 6px;
+}
+
+body.force-landscape .claim-btn {
+  height: 32px;
+  font-size: 0.76rem;
+  border-radius: 9px;
+}
+
+body.force-landscape .player-list {
+  max-height: 150px;
+}
+
+body.force-landscape .chat-messages {
+  max-height: 110px;
+  min-height: 60px;
+}
+
+body.force-landscape .modal-backdrop {
+  width: 100vh;
+  width: 100dvh;
+  height: 100vw;
+  inset: auto;
+  top: 0;
+  left: 0;
+  transform: rotate(90deg) translateY(-100%);
+  transform-origin: top left;
+}
+
+body.force-landscape .toast-container {
+  display: none;
+}
+
 @media (orientation: landscape) and (max-height: 540px) {
   body {
     padding: 6px 10px 12px;

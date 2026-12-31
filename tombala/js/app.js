@@ -32,6 +32,8 @@
     lastLobbyChatSentAt: 0,
     rotateHintDismissed: false,
     summaryShownForRound: null,
+    forceLandscape: false,
+    userDisabledLandscape: false,
   };
 
   // DOM elemanları
@@ -175,17 +177,48 @@
     return Boolean(state.room && state.player && state.room.host_id === state.player.id);
   }
 
-  async function tryLockLandscape(withFullscreen) {
+  function isPortraitMobile() {
+    return window.innerWidth < window.innerHeight && window.innerWidth <= 860;
+  }
+
+  function applyForceLandscape(enable) {
+    state.forceLandscape = Boolean(enable);
+    document.body.classList.toggle("force-landscape", state.forceLandscape);
+    els.btnLandscape.textContent = state.forceLandscape ? "↕ Dikey" : "🔄 Yatay";
+    els.btnLandscape.classList.toggle("active", state.forceLandscape);
+  }
+
+  async function enterLandscapeMode(withFullscreen) {
+    // 1. Önce yerel cihaz yatay kilidini dene (Android Chrome tam ekranda destekler)
+    let nativeLocked = false;
     try {
       if (withFullscreen && document.documentElement.requestFullscreen && !document.fullscreenElement) {
         await document.documentElement.requestFullscreen();
       }
       if (screen.orientation && typeof screen.orientation.lock === "function") {
         await screen.orientation.lock("landscape");
+        nativeLocked = window.innerWidth > window.innerHeight;
       }
     } catch (_) {
-      // iOS Safari veya tam ekran izni olmayan tarayıcılarda sessizce geç
+      nativeLocked = false;
     }
+
+    // 2. Cihaz hâlâ dikey mobil ekrandaysa (iPhone/iOS veya kilit reddedildiyse) CSS ile 90° sağa döndür
+    if (!nativeLocked && isPortraitMobile()) {
+      applyForceLandscape(true);
+    }
+  }
+
+  function exitLandscapeMode() {
+    applyForceLandscape(false);
+    try {
+      if (screen.orientation && typeof screen.orientation.unlock === "function") {
+        screen.orientation.unlock();
+      }
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    } catch (_) {}
   }
 
   /* -------------------- Konfeti Efekti -------------------- */
@@ -368,6 +401,10 @@
       els.celebrationBanner.classList.add("hidden");
       els.summaryModal.classList.add("hidden");
       state.summaryShownForRound = null;
+      if (state.forceLandscape) exitLandscapeMode();
+    } else if (isPlaying && !state.userDisabledLandscape && isPortraitMobile() && !state.forceLandscape) {
+      // Oyun aktifse ve telefon dikeydeyse otomatik 90° sağa döndür
+      applyForceLandscape(true);
     }
 
     if (inLobby) {
@@ -856,7 +893,8 @@
         showToast(`Tur ${ev.round} başladı! Yeni kartlar dağıtıldı.`, "ok");
       } else if (ev.type === "game_started") {
         els.celebrationBanner.classList.add("hidden");
-        tryLockLandscape(false);
+        state.userDisabledLandscape = false;
+        enterLandscapeMode(false);
         showToast("Oyun başladı! Bol şans 🍀", "ok");
       }
     }
@@ -1004,6 +1042,10 @@
     els.homeView.classList.add("hidden");
     els.roomView.classList.remove("hidden");
     els.celebrationBanner.classList.add("hidden");
+
+    // Önce mevcut oda ve kendi oyuncunla ekranı hemen çiz (000000 görünmesini önle)
+    state.players = [player];
+    renderAll();
 
     const [players, messages] = await Promise.all([
       RT.fetchPlayers(room.code),
@@ -1186,6 +1228,7 @@
       state.player = null;
       state.players = [];
       if (pid) RT.leaveRoom(pid, rcode, wasHost).catch(() => {});
+      exitLandscapeMode();
 
       const cleanUrl = new URL(window.location.href);
       cleanUrl.search = "";
@@ -1232,6 +1275,8 @@
         return;
       }
       els.btnStartGame.disabled = true;
+      state.userDisabledLandscape = false;
+      enterLandscapeMode(false);
       try {
         const updated = await RT.startGame(state.room.code, state.player.name);
         handleRoomUpdateFromServer(updated);
@@ -1339,7 +1384,22 @@
       });
     });
 
-    els.btnLandscape.addEventListener("click", () => tryLockLandscape(true));
+    els.btnLandscape.addEventListener("click", () => {
+      if (state.forceLandscape) {
+        state.userDisabledLandscape = true;
+        exitLandscapeMode();
+      } else {
+        state.userDisabledLandscape = false;
+        enterLandscapeMode(true);
+      }
+    });
+
+    window.addEventListener("resize", () => {
+      // Kullanıcı telefonu fiziksel olarak yatay çevirdiyse CSS döndürmeyi otomatik kapat
+      if (state.forceLandscape && window.innerWidth > window.innerHeight) {
+        applyForceLandscape(false);
+      }
+    });
     els.btnDismissRotate.addEventListener("click", () => {
       state.rotateHintDismissed = true;
       els.rotateHintBanner.classList.add("hidden");

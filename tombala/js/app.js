@@ -16,6 +16,7 @@
     player: null,
     players: [],
     messages: [],
+    lobbyMessages: [],
     selectedColor: "crimson",
     lastSpokenNumber: null,
     lastEventKey: null,
@@ -25,9 +26,10 @@
     drawingBusy: false,
     claimingBusy: false,
     boardVisible: false,
-    chatVisible: false,
+    chatVisible: true,
     unreadChatCount: 0,
     lastChatSentAt: 0,
+    lastLobbyChatSentAt: 0,
     rotateHintDismissed: false,
     summaryShownForRound: null,
   };
@@ -51,6 +53,9 @@
     btnJoinRoom: document.getElementById("btnJoinRoom"),
     btnCreateRoom: document.getElementById("btnCreateRoom"),
     homeError: document.getElementById("homeError"),
+    lobbyChatMessages: document.getElementById("lobbyChatMessages"),
+    inputLobbyChatMsg: document.getElementById("inputLobbyChatMsg"),
+    btnSendLobbyChat: document.getElementById("btnSendLobbyChat"),
     btnLandscape: document.getElementById("btnLandscape"),
     btnSfx: document.getElementById("btnSfx"),
     btnVoice: document.getElementById("btnVoice"),
@@ -699,6 +704,105 @@
     els.chatUnreadBadge.textContent = String(state.unreadChatCount);
   }
 
+  function renderLobbyChatMessages() {
+    els.lobbyChatMessages.innerHTML = "";
+    if (!state.lobbyMessages || state.lobbyMessages.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "chat-empty";
+      empty.textContent = "Genel lobide henüz mesaj yok. İlk mesajı sen yaz veya oda kodunu paylaş!";
+      els.lobbyChatMessages.appendChild(empty);
+      return;
+    }
+
+    const myName = RT.sanitizeName(els.inputPlayerName.value);
+
+    state.lobbyMessages.forEach((m) => {
+      const wrap = document.createElement("div");
+      wrap.className = "chat-msg" + (myName && m.player_name === myName ? " mine" : "");
+
+      const head = document.createElement("div");
+      head.className = "chat-msg-head";
+      const author = document.createElement("span");
+      author.style.color = getThemeMeta(m.avatar_color).bg;
+      author.textContent = m.player_name;
+      const time = document.createElement("span");
+      time.className = "chat-msg-time";
+      const d = m.created_at ? new Date(m.created_at) : new Date();
+      time.textContent = d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+
+      head.appendChild(author);
+      head.appendChild(time);
+
+      const body = document.createElement("div");
+      body.className = "chat-msg-body";
+      body.textContent = m.body;
+
+      wrap.appendChild(head);
+      wrap.appendChild(body);
+
+      // Mesajda 6 haneli oda kodu varsa tek tıkla katılım butonu ekle
+      const codeMatch = String(m.body || "").match(/\b(\d{6})\b/);
+      if (codeMatch) {
+        const foundCode = codeMatch[1];
+        const joinBtn = document.createElement("button");
+        joinBtn.type = "button";
+        joinBtn.className = "react-chip";
+        joinBtn.style.marginTop = "4px";
+        joinBtn.style.alignSelf = "flex-start";
+        joinBtn.textContent = `🎯 ${foundCode} Odasına Katıl`;
+        joinBtn.addEventListener("click", () => {
+          setHomeTab("join");
+          els.inputRoomCode.value = foundCode;
+          if (RT.sanitizeName(els.inputPlayerName.value)) {
+            els.btnJoinRoom.click();
+          } else {
+            els.inputPlayerName.focus();
+            showToast(`Oda ${foundCode} seçildi! Adını yazıp katılabilirsin.`);
+          }
+        });
+        wrap.appendChild(joinBtn);
+      }
+
+      els.lobbyChatMessages.appendChild(wrap);
+    });
+
+    els.lobbyChatMessages.scrollTop = els.lobbyChatMessages.scrollHeight;
+  }
+
+  async function handleSendLobbyChat(rawText) {
+    const text = String(rawText ?? els.inputLobbyChatMsg.value).trim();
+    if (!text) return;
+    const playerName = RT.sanitizeName(els.inputPlayerName.value);
+    if (!playerName) {
+      els.homeError.textContent = "Genel lobiye yazmak için önce yukarıya oyuncu adını gir.";
+      els.inputPlayerName.focus();
+      return;
+    }
+    els.homeError.textContent = "";
+
+    const now = Date.now();
+    if (now - state.lastLobbyChatSentAt < 700) return;
+    state.lastLobbyChatSentAt = now;
+
+    if (rawText === undefined) {
+      els.inputLobbyChatMsg.value = "";
+    }
+
+    try {
+      const sent = await RT.sendLobbyMessage({
+        playerName,
+        avatarColor: state.selectedColor,
+        body: text,
+      });
+      if (sent && !state.lobbyMessages.some((m) => m.id === sent.id)) {
+        state.lobbyMessages.push(sent);
+        renderLobbyChatMessages();
+      }
+    } catch (err) {
+      showToast(err.message || "Mesaj gönderilemedi.", "err");
+    }
+  }
+
   /* -------------------- Olay Tepkileri (Ses & Kutlama) -------------------- */
 
   function handleRoomUpdateFromServer(newRoom) {
@@ -1213,10 +1317,25 @@
       }
     });
 
-    document.querySelectorAll(".react-chip").forEach((chip) => {
+    document.querySelectorAll(".react-chip:not(.lobby-react-chip)").forEach((chip) => {
       chip.addEventListener("click", () => {
         const msg = chip.getAttribute("data-msg");
         if (msg) handleSendChat(msg);
+      });
+    });
+
+    els.btnSendLobbyChat.addEventListener("click", () => handleSendLobbyChat());
+    els.inputLobbyChatMsg.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        handleSendLobbyChat();
+      }
+    });
+
+    document.querySelectorAll(".lobby-react-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const msg = chip.getAttribute("data-msg");
+        if (msg) handleSendLobbyChat(msg);
       });
     });
 
@@ -1273,6 +1392,20 @@
         els.inputPlayerName.focus();
       }
     }
+    // Genel lobi sohbetini başlat
+    RT.fetchLobbyMessages()
+      .then((msgs) => {
+        state.lobbyMessages = msgs;
+        renderLobbyChatMessages();
+      })
+      .catch(() => {});
+
+    RT.subscribeToLobbyChat((msg) => {
+      if (!msg || state.lobbyMessages.some((m) => m.id === msg.id)) return;
+      state.lobbyMessages.push(msg);
+      if (state.lobbyMessages.length > 60) state.lobbyMessages.shift();
+      renderLobbyChatMessages();
+    });
   }
 
   boot();

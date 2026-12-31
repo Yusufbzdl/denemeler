@@ -11,6 +11,7 @@
 
   let client = null;
   let activeChannel = null;
+  let lobbyChannel = null;
 
   function getClient() {
     if (client) return client;
@@ -497,6 +498,65 @@
     return data;
   }
 
+  async function fetchLobbyMessages() {
+    const sb = getClient();
+    const { data, error } = await sb
+      .from("tombala_lobby_messages")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (error) throw error;
+    return (data || []).reverse();
+  }
+
+  async function sendLobbyMessage({ playerName, avatarColor, body }) {
+    const name = sanitizeName(playerName);
+    if (!name) throw new Error("Mesaj göndermek için önce oyuncu adını gir.");
+    const clean = String(body || "").trim().slice(0, 200);
+    if (!clean) return null;
+    const sb = getClient();
+    const { data, error } = await sb
+      .from("tombala_lobby_messages")
+      .insert({
+        player_name: name,
+        avatar_color: avatarColor || "crimson",
+        body: clean,
+      })
+      .select("*")
+      .single();
+    if (error) throw error;
+    return data;
+  }
+
+  function unsubscribeLobbyChat() {
+    if (lobbyChannel) {
+      try {
+        getClient().removeChannel(lobbyChannel);
+      } catch (_) {}
+      lobbyChannel = null;
+    }
+  }
+
+  function subscribeToLobbyChat(onMessage) {
+    unsubscribeLobbyChat();
+    const sb = getClient();
+    lobbyChannel = sb
+      .channel("tombala-global-lobby-chat")
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "tombala_lobby_messages",
+        },
+        (payload) => {
+          if (payload.new && onMessage) onMessage(payload.new);
+        }
+      )
+      .subscribe();
+    return lobbyChannel;
+  }
+
   function unsubscribe() {
     if (activeChannel) {
       try {
@@ -581,6 +641,10 @@
     touchPlayer,
     fetchMessages,
     sendMessage,
+    fetchLobbyMessages,
+    sendLobbyMessage,
+    subscribeToLobbyChat,
+    unsubscribeLobbyChat,
     subscribeToRoom,
     unsubscribe,
   };

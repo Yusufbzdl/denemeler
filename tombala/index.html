@@ -101,6 +101,38 @@
 
         <p id="homeError" class="error-text" role="alert"></p>
       </section>
+
+      <!-- GENEL LOBİ SOHBETİ -->
+      <section class="panel chat-panel">
+        <div class="section-title">
+          <span style="display:inline-flex;align-items:center;gap:8px;">
+            💬 Genel Lobi Sohbeti
+            <span class="status-chip" style="padding:2px 8px;font-size:0.72rem;">
+              <span class="dot online"></span> Canlı
+            </span>
+          </span>
+        </div>
+
+        <div id="lobbyChatMessages" class="chat-messages"></div>
+
+        <div class="quick-reactions" aria-label="Genel lobi hızlı mesajlar" style="margin-top:8px;">
+          <button class="lobby-react-chip react-chip" type="button" data-msg="👋 Selam, tombala oynayacak var mı?">👋 Oynayan var mı?</button>
+          <button class="lobby-react-chip react-chip" type="button" data-msg="🎱 Oda kodu paylaşın gelelim!">🎱 Kod paylaşın</button>
+          <button class="lobby-react-chip react-chip" type="button" data-msg="🍀 Herkese bol şans!">🍀 Bol şans</button>
+        </div>
+
+        <div class="chat-input-row" style="margin-top:8px;">
+          <input
+            id="inputLobbyChatMsg"
+            class="input chat-input"
+            type="text"
+            maxlength="200"
+            placeholder="Genel lobiye mesaj veya oda kodu yaz..."
+            autocomplete="off"
+          />
+          <button id="btnSendLobbyChat" class="btn btn-primary btn-sm" type="button">Gönder</button>
+        </div>
+      </section>
     </main>
 
     <!-- ODA VE OYUN EKRANI -->
@@ -250,10 +282,10 @@
                 💬 Oda Sohbeti
                 <span id="chatUnreadBadge" class="unread-badge hidden">0</span>
               </span>
-              <button id="btnToggleChat" class="btn btn-secondary btn-sm" type="button">Aç</button>
+              <button id="btnToggleChat" class="btn btn-secondary btn-sm" type="button">Gizle</button>
             </div>
 
-            <div id="chatBodyWrap" class="chat-body-wrap hidden">
+            <div id="chatBodyWrap" class="chat-body-wrap">
               <div id="chatMessages" class="chat-messages"></div>
 
               <div class="quick-reactions" aria-label="Hızlı tepkiler">

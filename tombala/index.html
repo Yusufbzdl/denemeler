@@ -185,8 +185,11 @@
         </div>
 
         <div class="room-share-actions">
-          <button id="btnCopyLink" class="btn btn-secondary btn-sm" type="button">🔗 Davet Linki</button>
-          <button id="btnShareWhatsApp" class="btn btn-secondary btn-sm" type="button">💬 WhatsApp</button>
+          <button id="btnOpenRoomChat" class="btn btn-secondary btn-sm chat-trigger-btn" type="button">
+            💬 Sohbet <span id="chatUnreadBadge" class="unread-badge hidden">0</span>
+          </button>
+          <button id="btnCopyLink" class="btn btn-secondary btn-sm host-only-share hidden" type="button">🔗 Davet Linki</button>
+          <button id="btnShareWhatsApp" class="btn btn-secondary btn-sm host-only-share hidden" type="button">💬 WhatsApp</button>
           <button id="btnLeaveRoom" class="btn btn-secondary btn-sm" type="button">Çıkış</button>
         </div>
       </section>
@@ -314,41 +317,6 @@
             <div id="playerList" class="player-list"></div>
           </section>
 
-          <section class="panel chat-panel">
-            <div class="section-title">
-              <span style="display:inline-flex;align-items:center;gap:8px;">
-                💬 Oda Sohbeti
-                <span id="chatUnreadBadge" class="unread-badge hidden">0</span>
-              </span>
-              <button id="btnToggleChat" class="btn btn-secondary btn-sm" type="button">Gizle</button>
-            </div>
-
-            <div id="chatBodyWrap" class="chat-body-wrap">
-              <div id="chatMessages" class="chat-messages"></div>
-
-              <div class="quick-reactions" aria-label="Hızlı tepkiler">
-                <button class="react-chip" type="button" data-msg="🍀 Bol şans!">🍀</button>
-                <button class="react-chip" type="button" data-msg="😱 Tek sayı kaldı!">😱 Tek kaldı</button>
-                <button class="react-chip" type="button" data-msg="🎉 Tebrikler!">🎉 Tebrikler</button>
-                <button class="react-chip" type="button" data-msg="🔥">🔥</button>
-                <button class="react-chip" type="button" data-msg="👏">👏</button>
-                <button class="react-chip" type="button" data-msg="😂">😂</button>
-              </div>
-
-              <div class="chat-input-row">
-                <input
-                  id="inputChatMsg"
-                  class="input chat-input"
-                  type="text"
-                  maxlength="200"
-                  placeholder="Mesaj yaz..."
-                  autocomplete="off"
-                />
-                <button id="btnSendChat" class="btn btn-primary btn-sm" type="button">Gönder</button>
-              </div>
-            </div>
-          </section>
-
           <section class="panel">
             <div class="section-title">
               <span>1–90 Çekilenler Panosu</span>
@@ -359,6 +327,39 @@
         </aside>
       </div>
     </main>
+  </div>
+
+  <!-- ODA SOHBETİ PENCERESİ (Butona basınca açılır) -->
+  <div id="chatModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="chatModalTitle">
+    <div class="modal-card panel chat-modal-card">
+      <div class="section-title" style="margin-bottom: 10px;">
+        <span id="chatModalTitle">💬 Oda Sohbeti</span>
+        <button id="btnCloseChatModal" class="icon-btn" type="button" aria-label="Sohbeti kapat">✕</button>
+      </div>
+
+      <div id="chatMessages" class="chat-messages chat-modal-messages"></div>
+
+      <div class="quick-reactions" aria-label="Hızlı tepkiler" style="margin-top:8px;">
+        <button class="react-chip" type="button" data-msg="🍀 Bol şans!">🍀</button>
+        <button class="react-chip" type="button" data-msg="😱 Tek sayı kaldı!">😱 Tek kaldı</button>
+        <button class="react-chip" type="button" data-msg="🎉 Tebrikler!">🎉 Tebrikler</button>
+        <button class="react-chip" type="button" data-msg="🔥">🔥</button>
+        <button class="react-chip" type="button" data-msg="👏">👏</button>
+        <button class="react-chip" type="button" data-msg="😂">😂</button>
+      </div>
+
+      <div class="chat-input-row" style="margin-top:8px;">
+        <input
+          id="inputChatMsg"
+          class="input chat-input"
+          type="text"
+          maxlength="200"
+          placeholder="Mesaj yaz..."
+          autocomplete="off"
+        />
+        <button id="btnSendChat" class="btn btn-primary btn-sm" type="button">Gönder</button>
+      </div>
+    </div>
   </div>
 
   <!-- TUR SONU KAZANANLAR ÖZETİ MODALI -->

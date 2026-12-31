@@ -27,7 +27,7 @@
     drawingBusy: false,
     claimingBusy: false,
     boardVisible: false,
-    chatVisible: true,
+    chatVisible: false,
     unreadChatCount: 0,
     lastChatSentAt: 0,
     lastLobbyChatSentAt: 0,
@@ -115,9 +115,10 @@
     btnClaimTombala: document.getElementById("btnClaimTombala"),
     playerCountChip: document.getElementById("playerCountChip"),
     playerList: document.getElementById("playerList"),
+    btnOpenRoomChat: document.getElementById("btnOpenRoomChat"),
+    chatModal: document.getElementById("chatModal"),
+    btnCloseChatModal: document.getElementById("btnCloseChatModal"),
     chatUnreadBadge: document.getElementById("chatUnreadBadge"),
-    btnToggleChat: document.getElementById("btnToggleChat"),
-    chatBodyWrap: document.getElementById("chatBodyWrap"),
     chatMessages: document.getElementById("chatMessages"),
     inputChatMsg: document.getElementById("inputChatMsg"),
     btnSendChat: document.getElementById("btnSendChat"),
@@ -230,8 +231,19 @@
     return window.innerWidth < window.innerHeight && window.innerWidth <= 860;
   }
 
+  function updateLandscapeViewportVars() {
+    const vv = window.visualViewport;
+    const vw = Math.round(vv ? vv.width : window.innerWidth);
+    const vh = Math.round(vv ? vv.height : window.innerHeight);
+    document.documentElement.style.setProperty("--fl-w", vh + "px");
+    document.documentElement.style.setProperty("--fl-h", vw + "px");
+  }
+
   function applyForceLandscape(enable) {
     state.forceLandscape = Boolean(enable);
+    if (state.forceLandscape) {
+      updateLandscapeViewportVars();
+    }
     document.body.classList.toggle("force-landscape", state.forceLandscape);
     els.btnLandscape.textContent = state.forceLandscape ? "↕ Dikey" : "🔄 Yatay";
     els.btnLandscape.classList.toggle("active", state.forceLandscape);
@@ -429,10 +441,12 @@
     const host = isHost();
     const settings = room.settings || {};
 
-    // Üst şerit
+    // Üst şerit (Davet linki ve WhatsApp yalnızca oda kurucusunda görünür)
     els.btnCopyCode.textContent = room.code;
     els.roundChip.textContent = `Tur ${room.round_number || 1}`;
     els.lockChip.classList.toggle("hidden", !room.room_password);
+    els.btnCopyLink.classList.toggle("hidden", !host);
+    els.btnShareWhatsApp.classList.toggle("hidden", !host);
 
     // Kart teması
     const theme = getThemeMeta(me.avatar_color);
@@ -1545,14 +1559,24 @@
       els.btnToggleBoard.textContent = state.boardVisible ? "Gizle" : "Göster";
     });
 
-    els.btnToggleChat.addEventListener("click", () => {
-      state.chatVisible = !state.chatVisible;
-      els.chatBodyWrap.classList.toggle("hidden", !state.chatVisible);
-      els.btnToggleChat.textContent = state.chatVisible ? "Gizle" : "Aç";
-      if (state.chatVisible) {
-        state.unreadChatCount = 0;
-        syncChatUnreadBadge();
-        renderChatMessages();
+    els.btnOpenRoomChat.addEventListener("click", () => {
+      state.chatVisible = true;
+      els.chatModal.classList.remove("hidden");
+      state.unreadChatCount = 0;
+      syncChatUnreadBadge();
+      renderChatMessages();
+      els.inputChatMsg.focus();
+    });
+
+    els.btnCloseChatModal.addEventListener("click", () => {
+      state.chatVisible = false;
+      els.chatModal.classList.add("hidden");
+    });
+
+    els.chatModal.addEventListener("click", (e) => {
+      if (e.target === els.chatModal) {
+        state.chatVisible = false;
+        els.chatModal.classList.add("hidden");
       }
     });
 
@@ -1597,11 +1621,20 @@
     });
 
     window.addEventListener("resize", () => {
-      // Kullanıcı telefonu fiziksel olarak yatay çevirdiyse CSS döndürmeyi otomatik kapat
-      if (state.forceLandscape && window.innerWidth > window.innerHeight) {
-        applyForceLandscape(false);
+      if (state.forceLandscape) {
+        if (window.innerWidth > window.innerHeight) {
+          applyForceLandscape(false);
+        } else {
+          updateLandscapeViewportVars();
+        }
       }
     });
+
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", () => {
+        if (state.forceLandscape) updateLandscapeViewportVars();
+      });
+    }
     els.btnDismissRotate.addEventListener("click", () => {
       state.rotateHintDismissed = true;
       els.rotateHintBanner.classList.add("hidden");

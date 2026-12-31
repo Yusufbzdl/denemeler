@@ -935,10 +935,13 @@ body {
   }
 }
 
-/* Zorunlu 90 derece sağa döndürülmüş mobil yatay oyun modu (iOS Safari + tüm mobil tarayıcılar) */
+/* Zorunlu 90 derece sağa döndürülmüş mobil yatay oyun modu (boşluksuz, gerçek viewport ölçülü) */
 body.force-landscape {
   padding: 0;
+  margin: 0;
   overflow: hidden;
+  width: 100vw;
+  height: 100vh;
 }
 
 body.force-landscape .rotate-hint {
@@ -949,13 +952,12 @@ body.force-landscape .app-shell {
   position: fixed;
   top: 0;
   left: 0;
-  width: 100vh;
-  width: 100dvh;
-  height: 100vw;
+  width: var(--fl-w, 100vh);
+  height: var(--fl-h, 100vw);
   max-width: none;
   margin: 0;
-  padding: 8px 12px 14px;
-  gap: 8px;
+  padding: 8px 12px 12px;
+  gap: 7px;
   overflow-y: auto;
   overflow-x: hidden;
   transform: rotate(90deg) translateY(-100%);
@@ -1016,8 +1018,9 @@ body.force-landscape .btn-sm {
 }
 
 body.force-landscape .game-layout {
-  grid-template-columns: minmax(0, 1.65fr) minmax(220px, 0.95fr);
+  grid-template-columns: minmax(0, 1.7fr) minmax(210px, 0.9fr);
   gap: 8px;
+  width: 100%;
 }
 
 body.force-landscape .main-col,
@@ -1102,9 +1105,8 @@ body.force-landscape .chat-messages {
 }
 
 body.force-landscape .modal-backdrop {
-  width: 100vh;
-  width: 100dvh;
-  height: 100vw;
+  width: var(--fl-w, 100vh);
+  height: var(--fl-h, 100vw);
   inset: auto;
   top: 0;
   left: 0;
@@ -1112,8 +1114,33 @@ body.force-landscape .modal-backdrop {
   transform-origin: top left;
 }
 
+body.force-landscape .modal-card {
+  width: min(calc(var(--fl-w, 100vh) - 32px), 460px);
+  max-height: calc(var(--fl-h, 100vw) - 20px);
+}
+
+body.force-landscape .chat-modal-messages {
+  max-height: 150px;
+  min-height: 80px;
+}
+
+.chat-trigger-btn {
+  position: relative;
+}
+
+.chat-modal-messages {
+  max-height: 280px;
+  min-height: 140px;
+}
+
 body.force-landscape .toast-container {
-  display: none;
+  top: 10px;
+  bottom: auto;
+  left: auto;
+  right: 10px;
+  transform: rotate(90deg);
+  transform-origin: top right;
+  width: min(320px, 60vh);
 }
 
 @media (orientation: landscape) and (max-height: 540px) {

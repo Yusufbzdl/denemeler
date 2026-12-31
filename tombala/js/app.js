@@ -64,6 +64,7 @@
     btnJoinRoom: document.getElementById("btnJoinRoom"),
     btnQuickPlay: document.getElementById("btnQuickPlay"),
     inputCreatePassword: document.getElementById("inputCreatePassword"),
+    selCreateMaxPlayers: document.getElementById("selCreateMaxPlayers"),
     chkCreatePublic: document.getElementById("chkCreatePublic"),
     btnCreateRoom: document.getElementById("btnCreateRoom"),
     homeError: document.getElementById("homeError"),
@@ -99,6 +100,7 @@
     chkHostPlays: document.getElementById("chkHostPlays"),
     chkAutoHint: document.getElementById("chkAutoHint"),
     chkAllowCardSwap: document.getElementById("chkAllowCardSwap"),
+    selMaxPlayers: document.getElementById("selMaxPlayers"),
     btnStartGame: document.getElementById("btnStartGame"),
     drawPanel: document.getElementById("drawPanel"),
     currentBall: document.getElementById("currentBall"),
@@ -281,7 +283,29 @@
     }
   }
 
-  function enterLandscapeMode() {
+  function tryEnterFullscreen() {
+    try {
+      const el = document.documentElement;
+      const fn = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (fn && !document.fullscreenElement && !document.webkitFullscreenElement) {
+        const p = fn.call(el);
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      }
+    } catch (_) {}
+  }
+
+  function tryExitFullscreen() {
+    try {
+      const fn = document.exitFullscreen || document.webkitExitFullscreen;
+      if (fn && (document.fullscreenElement || document.webkitFullscreenElement)) {
+        const p = fn.call(document);
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      }
+    } catch (_) {}
+  }
+
+  function enterLandscapeMode(withFullscreen) {
+    if (withFullscreen) tryEnterFullscreen();
     if (isPortraitMobile()) {
       applyForceLandscape(true);
     } else {
@@ -291,6 +315,7 @@
 
   function exitLandscapeMode() {
     applyForceLandscape(false);
+    tryExitFullscreen();
   }
 
   /* -------------------- Konfeti Efekti -------------------- */
@@ -458,7 +483,8 @@
     els.btnOpenRoomChat.classList.remove("hidden");
     els.btnLeaveRoom.classList.remove("hidden");
     els.roomCodeText.textContent = room.code;
-    els.playerCapText.textContent = `${state.players.length}/16`;
+    const maxP = Number(settings.maxPlayers || 0);
+    els.playerCapText.textContent = maxP > 0 ? `${state.players.length}/${maxP}` : `${state.players.length}`;
     els.roundChip.textContent = `Tur ${room.round_number || 1}`;
     els.lockChip.classList.toggle("hidden", !room.room_password);
     els.btnCopyLink.classList.toggle("hidden", !host);
@@ -499,6 +525,7 @@
         els.chkHostPlays.checked = settings.hostPlays !== false;
         els.chkAutoHint.checked = Boolean(settings.autoMarkHint);
         els.chkAllowCardSwap.checked = settings.allowCardSwap !== false;
+        els.selMaxPlayers.value = String(Number(settings.maxPlayers || 0));
       } else {
         const ready = Boolean(me.is_ready);
         els.btnReadyToggle.textContent = ready ? "✅ Hazırım (İptal Et)" : "☐ Hazırım Olarak İşaretle";
@@ -1432,6 +1459,7 @@
           avatarColor: state.selectedColor,
           isPublic: els.chkCreatePublic.checked,
           roomPassword: els.inputCreatePassword.value,
+          settings: { maxPlayers: Number(els.selCreateMaxPlayers.value || 0) },
         });
         await enterRoom(room, player);
         showToast(`Oda ${room.code} oluşturuldu!`, "ok");
@@ -1583,6 +1611,7 @@
         hostPlays: els.chkHostPlays.checked,
         autoMarkHint: els.chkAutoHint.checked,
         allowCardSwap: els.chkAllowCardSwap.checked,
+        maxPlayers: Number(els.selMaxPlayers.value || 0),
       };
       try {
         const updated = await RT.updateRoomSettings(state.room.code, nextSettings, state.player.id);
@@ -1599,6 +1628,7 @@
     els.chkHostPlays.addEventListener("change", pushSettings);
     els.chkAutoHint.addEventListener("change", pushSettings);
     els.chkAllowCardSwap.addEventListener("change", pushSettings);
+    els.selMaxPlayers.addEventListener("change", pushSettings);
 
     els.btnStartGame.addEventListener("click", async () => {
       if (!isHost() || !state.room) return;
@@ -1609,7 +1639,7 @@
       }
       els.btnStartGame.disabled = true;
       state.userDisabledLandscape = false;
-      enterLandscapeMode();
+      enterLandscapeMode(true);
       try {
         const updated = await RT.startGame(state.room.code, state.player.name);
         handleRoomUpdateFromServer(updated);
@@ -1764,7 +1794,7 @@
         exitLandscapeMode();
       } else {
         state.userDisabledLandscape = false;
-        enterLandscapeMode();
+        enterLandscapeMode(true);
       }
     });
 

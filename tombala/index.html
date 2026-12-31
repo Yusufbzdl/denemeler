@@ -157,6 +157,18 @@
               autocomplete="off"
             />
           </div>
+          <div class="field">
+            <label for="selCreateMaxPlayers">👥 Kişi Sınırı</label>
+            <select id="selCreateMaxPlayers" class="input">
+              <option value="0" selected>Sınırsız (Önerilen)</option>
+              <option value="4">4 kişi</option>
+              <option value="6">6 kişi</option>
+              <option value="8">8 kişi</option>
+              <option value="12">12 kişi</option>
+              <option value="20">20 kişi</option>
+              <option value="50">50 kişi</option>
+            </select>
+          </div>
           <div class="setting-item" style="margin-bottom: 14px;">
             <label for="chkCreatePublic">Hızlı Oyun'da herkese açık olsun</label>
             <input id="chkCreatePublic" type="checkbox" checked />
@@ -254,6 +266,19 @@
                 <div class="setting-item">
                   <label for="chkAllowCardSwap">Kart değiştirme izni</label>
                   <input id="chkAllowCardSwap" type="checkbox" checked />
+                </div>
+
+                <div class="setting-item">
+                  <label for="selMaxPlayers">Kişi Sınırı</label>
+                  <select id="selMaxPlayers">
+                    <option value="0" selected>Sınırsız</option>
+                    <option value="4">4 kişi</option>
+                    <option value="6">6 kişi</option>
+                    <option value="8">8 kişi</option>
+                    <option value="12">12 kişi</option>
+                    <option value="20">20 kişi</option>
+                    <option value="50">50 kişi</option>
+                  </select>
                 </div>
               </div>
 

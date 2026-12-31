@@ -107,10 +107,11 @@
     if (error) throw error;
     if (!data || data.length === 0) return null;
 
-    // En az 1 oyuncusu olan ilk aktif odayı döndür
+    // En az 1 oyuncusu olan ve dolmamış ilk aktif odayı döndür
     for (const room of data) {
       const players = await fetchPlayers(room.code);
-      if (players.length > 0 && players.length < 25) {
+      const maxP = Number(room.settings?.maxPlayers || 0);
+      if (players.length > 0 && (maxP <= 0 || players.length < maxP)) {
         return room;
       }
     }
@@ -134,6 +135,7 @@
       autoMarkHint: false,
       bagCycle: 1,
       isPaused: false,
+      maxPlayers: 0,
       ...(settings || {}),
     };
 
@@ -246,6 +248,10 @@
     if (!name) throw new Error("Lütfen bir oyuncu adı girin.");
 
     const existingPlayers = await fetchPlayers(code);
+    const maxPlayers = Number(room.settings?.maxPlayers || 0);
+    if (maxPlayers > 0 && existingPlayers.length >= maxPlayers) {
+      throw new Error(`Bu oda dolu (${existingPlayers.length}/${maxPlayers}).`);
+    }
     const card = generateUniqueCardForRoom(existingPlayers);
 
     const { data: player, error } = await sb

@@ -37,6 +37,8 @@
     summaryShownForRound: null,
     forceLandscape: false,
     userDisabledLandscape: false,
+    lastBoardRenderKey: "",
+    lastCardRenderKey: "",
   };
 
   // DOM elemanları
@@ -462,8 +464,13 @@
 
   function renderBoardGrid() {
     if (!state.room) return;
-    const drawnSet = new Set(state.room.drawn_numbers || []);
+    const drawn = state.room.drawn_numbers || [];
     const latest = state.room.current_number;
+    const key = `${drawn.length}:${latest}:${state.room.settings?.bagCycle || 1}`;
+    if (key === state.lastBoardRenderKey) return;
+    state.lastBoardRenderKey = key;
+
+    const drawnSet = new Set(drawn);
     Array.from(els.boardGrid.children).forEach((cell) => {
       const n = Number(cell.dataset.num);
       cell.classList.toggle("drawn", drawnSet.has(n));
@@ -728,6 +735,20 @@
       room.status === "lobby"
         ? "Sadece o an çekilen aktif sayıyı işaretleyebilirsin"
         : `${progress.validMarkedCount}/15 yerleşti • ${progress.remainingCount} kaldı`;
+
+    const cardRenderKey = [
+      room.status,
+      Boolean(room.settings?.isPaused),
+      activeNum,
+      showHint,
+      bagCycle,
+      (me.marked || []).join(","),
+      JSON.stringify(me.card),
+      JSON.stringify(room.claims || {}),
+      state.claimingBusy,
+    ].join("|");
+    if (cardRenderKey === state.lastCardRenderKey) return;
+    state.lastCardRenderKey = cardRenderKey;
 
     els.tombalaGrid.innerHTML = "";
 
@@ -1176,6 +1197,8 @@
     state.summaryShownForRound = null;
     state.userDisabledLandscape = false;
     state.rotateHintDismissed = false;
+    state.lastBoardRenderKey = "";
+    state.lastCardRenderKey = "";
     els.chatModal.classList.add("hidden");
     els.summaryModal.classList.add("hidden");
     els.celebrationBanner.classList.add("hidden");
@@ -1443,12 +1466,17 @@
   async function resyncCurrentRoom() {
     if (!state.room) return;
     try {
-      const [freshRoom, freshPlayers] = await Promise.all([
+      const [freshRoom, freshPlayers, freshMsgs] = await Promise.all([
         RT.fetchRoom(state.room.code),
         RT.fetchPlayers(state.room.code),
+        RT.fetchMessages(state.room.code).catch(() => null),
       ]);
       if (freshRoom) handleRoomUpdateFromServer(freshRoom);
       if (freshPlayers) handlePlayersUpdateFromServer(freshPlayers);
+      if (Array.isArray(freshMsgs)) {
+        state.messages = freshMsgs;
+        renderChatMessages();
+      }
     } catch (_) {}
   }
 
@@ -1908,13 +1936,16 @@
       }
     }
 
-    // URL'de ?oda=123456 varsa doğrudan katılma alanını doldur
+    // URL'de ?oda=123456 varsa doğrudan katılma alanını doldur;
+    // aynı oda için kayıtlı aktif oturum varsa otomatik odaya geri bağlan!
     const params = new URLSearchParams(window.location.search);
     const urlCode = RT.normalizeCode(params.get("oda"));
     if (urlCode.length === 6) {
       setHomeTab("join");
       els.inputRoomCode.value = urlCode;
-      if (!els.inputPlayerName.value) {
+      if (saved && saved.roomCode === urlCode && saved.playerId) {
+        els.btnResumeRoom.click();
+      } else if (!els.inputPlayerName.value) {
         els.inputPlayerName.focus();
       }
     }

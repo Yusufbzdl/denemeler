@@ -233,8 +233,9 @@
 
   function updateLandscapeViewportVars() {
     const vv = window.visualViewport;
-    const vw = Math.round(vv ? vv.width : window.innerWidth);
-    const vh = Math.round(vv ? vv.height : window.innerHeight);
+    const vw = Math.round(window.innerWidth);
+    // Mobil klavye açıldığında visualViewport.height küçülür; oyun düzenini ezmemek için max al
+    const vh = Math.round(Math.max(window.innerHeight, vv ? vv.height : 0));
     document.documentElement.style.setProperty("--fl-w", vh + "px");
     document.documentElement.style.setProperty("--fl-h", vw + "px");
   }
@@ -648,7 +649,7 @@
       }
     }
 
-    const playing = room.status === "playing";
+    const playing = room.status === "playing" && !room.settings?.isPaused;
     const claims = room.claims || {};
 
     updateClaimButton(els.btnClaimCinko1, "1. Çinko!", Boolean(claims.cinko1), playing && progress.canClaimCinko1, false);
@@ -1020,6 +1021,49 @@
     renderAll();
   }
 
+  function resetRoomUiState() {
+    state.chatVisible = false;
+    state.boardVisible = false;
+    state.unreadChatCount = 0;
+    state.messages = [];
+    state.summaryShownForRound = null;
+    state.userDisabledLandscape = false;
+    state.rotateHintDismissed = false;
+    els.chatModal.classList.add("hidden");
+    els.summaryModal.classList.add("hidden");
+    els.celebrationBanner.classList.add("hidden");
+    els.boardGrid.classList.add("hidden");
+    els.btnToggleBoard.textContent = "Göster";
+    syncChatUnreadBadge();
+  }
+
+  function startGlobalLobbyChat() {
+    RT.fetchLobbyMessages()
+      .then((msgs) => {
+        state.lobbyMessages = msgs;
+        renderLobbyChatMessages();
+      })
+      .catch(() => {});
+
+    RT.subscribeToLobbyChat(
+      (msg) => {
+        if (!msg || state.lobbyMessages.some((m) => m.id === msg.id)) return;
+        state.lobbyMessages.push(msg);
+        if (state.lobbyMessages.length > 60) state.lobbyMessages.shift();
+        renderLobbyChatMessages();
+      },
+      (allMsgs) => {
+        if (!Array.isArray(allMsgs)) return;
+        const prevLast = state.lobbyMessages[state.lobbyMessages.length - 1]?.id;
+        const nextLast = allMsgs[allMsgs.length - 1]?.id;
+        if (prevLast !== nextLast || state.lobbyMessages.length !== allMsgs.length) {
+          state.lobbyMessages = allMsgs;
+          renderLobbyChatMessages();
+        }
+      }
+    );
+  }
+
   function forceExitToHome(reason) {
     stopAutoDraw();
     if (state.heartbeatTimer) clearInterval(state.heartbeatTimer);
@@ -1028,6 +1072,7 @@
     state.room = null;
     state.player = null;
     state.players = [];
+    resetRoomUiState();
     exitLandscapeMode();
     const cleanUrl = new URL(window.location.href);
     cleanUrl.search = "";
@@ -1035,6 +1080,7 @@
     els.roomView.classList.add("hidden");
     els.homeView.classList.remove("hidden");
     els.resumeBanner.classList.add("hidden");
+    startGlobalLobbyChat();
     if (reason) showToast(reason, "err");
   }
 
@@ -1042,7 +1088,7 @@
 
   async function handleCellClick(num) {
     if (!state.room || !state.player) return;
-    if (state.room.status !== "playing") return;
+    if (state.room.status !== "playing" || state.room.settings?.isPaused) return;
 
     const currentMarked = Array.isArray(state.player.marked) ? state.player.marked.slice() : [];
     // Zaten işaretliyse değiştirme (yanlışlıkla silmeyi önle)
@@ -1154,6 +1200,8 @@
   }
 
   async function enterRoom(room, player) {
+    RT.unsubscribeLobbyChat();
+    resetRoomUiState();
     state.room = room;
     state.player = player;
     state.lastSpokenNumber = room.current_number || null;
@@ -1166,7 +1214,6 @@
 
     els.homeView.classList.add("hidden");
     els.roomView.classList.remove("hidden");
-    els.celebrationBanner.classList.add("hidden");
 
     // Önce mevcut oda ve kendi oyuncunla ekranı hemen çiz (000000 görünmesini önle)
     state.players = [player];
@@ -1246,6 +1293,14 @@
 
     els.inputRoomCode.addEventListener("input", () => {
       els.inputRoomCode.value = RT.normalizeCode(els.inputRoomCode.value);
+      els.joinPasswordWrap.classList.add("hidden");
+      els.inputJoinPassword.value = "";
+    });
+
+    els.inputCreatePassword.addEventListener("input", () => {
+      const hasPass = els.inputCreatePassword.value.trim().length > 0;
+      els.chkCreatePublic.disabled = hasPass;
+      if (hasPass) els.chkCreatePublic.checked = false;
     });
 
     const handleEnterSubmit = (e) => {
@@ -1259,6 +1314,8 @@
     };
     els.inputPlayerName.addEventListener("keydown", handleEnterSubmit);
     els.inputRoomCode.addEventListener("keydown", handleEnterSubmit);
+    els.inputJoinPassword.addEventListener("keydown", handleEnterSubmit);
+    els.inputCreatePassword.addEventListener("keydown", handleEnterSubmit);
 
     els.btnCreateRoom.addEventListener("click", async () => {
       els.homeError.textContent = "";
@@ -1402,26 +1459,11 @@
 
     els.btnLeaveRoom.addEventListener("click", async () => {
       if (!confirm("Odadan çıkmak istediğine emin misin?")) return;
-      stopAutoDraw();
-      if (state.heartbeatTimer) clearInterval(state.heartbeatTimer);
-      RT.unsubscribe();
       const pid = state.player?.id;
       const rcode = state.room?.code;
       const wasHost = isHost();
-      clearSession();
-      state.room = null;
-      state.player = null;
-      state.players = [];
       if (pid) RT.leaveRoom(pid, rcode, wasHost).catch(() => {});
-      exitLandscapeMode();
-
-      const cleanUrl = new URL(window.location.href);
-      cleanUrl.search = "";
-      window.history.replaceState({}, "", cleanUrl.toString());
-
-      els.roomView.classList.add("hidden");
-      els.homeView.classList.remove("hidden");
-      els.resumeBanner.classList.add("hidden");
+      forceExitToHome();
       showToast("Odadan ayrıldın.");
     });
 
@@ -1536,7 +1578,12 @@
       if (nextPaused) stopAutoDraw();
       try {
         const updated = await RT.togglePauseGame(state.room.code, nextPaused, state.player.name);
-        if (updated) handleRoomUpdateFromServer(updated);
+        if (updated) {
+          handleRoomUpdateFromServer(updated);
+          if (!nextPaused && updated.settings?.drawMode === "auto") {
+            startAutoDraw();
+          }
+        }
       } catch (_) {}
     });
 
@@ -1639,6 +1686,17 @@
       els.btnNewRound.click();
     });
 
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      if (state.chatVisible) {
+        state.chatVisible = false;
+        els.chatModal.classList.add("hidden");
+      }
+      if (!els.summaryModal.classList.contains("hidden")) {
+        els.summaryModal.classList.add("hidden");
+      }
+    });
+
     // Sekme tekrar aktif olunca anında senkronize et
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible" && state.room) {
@@ -1680,32 +1738,7 @@
       }
     }
     renderStatsBar();
-
-    // Genel lobi sohbetini başlat (WebSocket + yedek senkronizasyon)
-    RT.fetchLobbyMessages()
-      .then((msgs) => {
-        state.lobbyMessages = msgs;
-        renderLobbyChatMessages();
-      })
-      .catch(() => {});
-
-    RT.subscribeToLobbyChat(
-      (msg) => {
-        if (!msg || state.lobbyMessages.some((m) => m.id === msg.id)) return;
-        state.lobbyMessages.push(msg);
-        if (state.lobbyMessages.length > 60) state.lobbyMessages.shift();
-        renderLobbyChatMessages();
-      },
-      (allMsgs) => {
-        if (!Array.isArray(allMsgs)) return;
-        const prevLast = state.lobbyMessages[state.lobbyMessages.length - 1]?.id;
-        const nextLast = allMsgs[allMsgs.length - 1]?.id;
-        if (prevLast !== nextLast || state.lobbyMessages.length !== allMsgs.length) {
-          state.lobbyMessages = allMsgs;
-          renderLobbyChatMessages();
-        }
-      }
-    );
+    startGlobalLobbyChat();
   }
 
   boot();

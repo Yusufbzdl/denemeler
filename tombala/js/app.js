@@ -239,47 +239,38 @@
     document.documentElement.style.setProperty("--fl-h", vw + "px");
   }
 
+  function syncLandscapeButton() {
+    const inGame = Boolean(state.room && state.room.status !== "lobby");
+    const canToggle = inGame && (state.forceLandscape || isPortraitMobile());
+    els.btnLandscape.classList.toggle("hidden", !canToggle);
+    els.btnLandscape.textContent = state.forceLandscape ? "↕ Dikey" : "🔄 Yatay";
+    els.btnLandscape.classList.toggle("active", state.forceLandscape);
+  }
+
   function applyForceLandscape(enable) {
     state.forceLandscape = Boolean(enable);
     if (state.forceLandscape) {
       updateLandscapeViewportVars();
     }
     document.body.classList.toggle("force-landscape", state.forceLandscape);
-    els.btnLandscape.textContent = state.forceLandscape ? "↕ Dikey" : "🔄 Yatay";
-    els.btnLandscape.classList.toggle("active", state.forceLandscape);
+    const shell = document.querySelector(".app-shell");
+    if (shell) shell.scrollTop = 0;
+    syncLandscapeButton();
+    if (state.forceLandscape) {
+      setTimeout(updateLandscapeViewportVars, 80);
+    }
   }
 
-  async function enterLandscapeMode(withFullscreen) {
-    // 1. Önce yerel cihaz yatay kilidini dene (Android Chrome tam ekranda destekler)
-    let nativeLocked = false;
-    try {
-      if (withFullscreen && document.documentElement.requestFullscreen && !document.fullscreenElement) {
-        await document.documentElement.requestFullscreen();
-      }
-      if (screen.orientation && typeof screen.orientation.lock === "function") {
-        await screen.orientation.lock("landscape");
-        nativeLocked = window.innerWidth > window.innerHeight;
-      }
-    } catch (_) {
-      nativeLocked = false;
-    }
-
-    // 2. Cihaz hâlâ dikey mobil ekrandaysa (iPhone/iOS veya kilit reddedildiyse) CSS ile 90° sağa döndür
-    if (!nativeLocked && isPortraitMobile()) {
+  function enterLandscapeMode() {
+    if (isPortraitMobile()) {
       applyForceLandscape(true);
+    } else {
+      syncLandscapeButton();
     }
   }
 
   function exitLandscapeMode() {
     applyForceLandscape(false);
-    try {
-      if (screen.orientation && typeof screen.orientation.unlock === "function") {
-        screen.orientation.unlock();
-      }
-      if (document.fullscreenElement && document.exitFullscreen) {
-        document.exitFullscreen().catch(() => {});
-      }
-    } catch (_) {}
   }
 
   /* -------------------- Konfeti Efekti -------------------- */
@@ -459,8 +450,7 @@
     const isPlaying = room.status === "playing";
     els.lobbyPanel.classList.toggle("hidden", !inLobby);
     els.drawPanel.classList.toggle("hidden", inLobby);
-    els.btnLandscape.classList.toggle("hidden", inLobby);
-    els.rotateHintBanner.classList.toggle("hidden", !isPlaying || state.rotateHintDismissed);
+    els.rotateHintBanner.classList.toggle("hidden", !isPlaying || state.rotateHintDismissed || state.forceLandscape);
     if (inLobby) {
       els.celebrationBanner.classList.add("hidden");
       els.summaryModal.classList.add("hidden");
@@ -470,6 +460,7 @@
       // Oyun aktifse ve telefon dikeydeyse otomatik 90° sağa döndür
       applyForceLandscape(true);
     }
+    syncLandscapeButton();
 
     if (inLobby) {
       stopAutoDraw();
@@ -1006,7 +997,7 @@
       } else if (ev.type === "game_started") {
         els.celebrationBanner.classList.add("hidden");
         state.userDisabledLandscape = false;
-        enterLandscapeMode(false);
+        enterLandscapeMode();
         showToast("Oyun başladı! Bol şans 🍀", "ok");
       }
     }
@@ -1470,7 +1461,7 @@
       }
       els.btnStartGame.disabled = true;
       state.userDisabledLandscape = false;
-      enterLandscapeMode(false);
+      enterLandscapeMode();
       try {
         const updated = await RT.startGame(state.room.code, state.player.name);
         handleRoomUpdateFromServer(updated);
@@ -1616,7 +1607,7 @@
         exitLandscapeMode();
       } else {
         state.userDisabledLandscape = false;
-        enterLandscapeMode(true);
+        enterLandscapeMode();
       }
     });
 
@@ -1628,6 +1619,7 @@
           updateLandscapeViewportVars();
         }
       }
+      syncLandscapeButton();
     });
 
     if (window.visualViewport) {

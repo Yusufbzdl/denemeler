@@ -368,60 +368,66 @@
   async function drawNumber(roomCode) {
     const sb = getClient();
     const code = normalizeCode(roomCode);
-    const freshRoom = await fetchRoom(code);
-    if (!freshRoom || freshRoom.status !== "playing") return null;
-    if (freshRoom.settings?.isPaused) return null;
 
-    const currentDrawn = Array.isArray(freshRoom.drawn_numbers) ? freshRoom.drawn_numbers : [];
-    const currentSettings = freshRoom.settings || {};
-    const currentCycle = Number(currentSettings.bagCycle || 1);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const freshRoom = await fetchRoom(code);
+      if (!freshRoom || freshRoom.status !== "playing") return null;
+      if (freshRoom.settings?.isPaused) return null;
 
-    let updatedDrawn;
-    let next;
-    let nextSettings = currentSettings;
-    let eventPayload;
+      const currentDrawn = Array.isArray(freshRoom.drawn_numbers) ? freshRoom.drawn_numbers : [];
+      const currentSettings = freshRoom.settings || {};
+      const currentCycle = Number(currentSettings.bagCycle || 1);
 
-    if (currentDrawn.length >= 90) {
-      const nextCycle = currentCycle + 1;
-      next = root.TombalaEngine.drawNextNumber([]);
-      updatedDrawn = [next];
-      nextSettings = { ...currentSettings, bagCycle: nextCycle };
-      eventPayload = {
-        type: "bag_refilled",
-        cycle: nextCycle,
-        number: next,
-        total: 1,
-        at: new Date().toISOString(),
-      };
-    } else {
-      next = root.TombalaEngine.drawNextNumber(currentDrawn);
-      if (next === null) return null;
-      updatedDrawn = [...currentDrawn, next];
-      eventPayload = {
-        type: "number_drawn",
-        number: next,
-        total: updatedDrawn.length,
-        cycle: currentCycle,
-        at: new Date().toISOString(),
-      };
+      let updatedDrawn;
+      let next;
+      let nextSettings = currentSettings;
+      let eventPayload;
+
+      if (currentDrawn.length >= 90) {
+        const nextCycle = currentCycle + 1;
+        next = root.TombalaEngine.drawNextNumber([]);
+        updatedDrawn = [next];
+        nextSettings = { ...currentSettings, bagCycle: nextCycle };
+        eventPayload = {
+          type: "bag_refilled",
+          cycle: nextCycle,
+          number: next,
+          total: 1,
+          at: new Date().toISOString(),
+        };
+      } else {
+        next = root.TombalaEngine.drawNextNumber(currentDrawn);
+        if (next === null) return null;
+        updatedDrawn = [...currentDrawn, next];
+        eventPayload = {
+          type: "number_drawn",
+          number: next,
+          total: updatedDrawn.length,
+          cycle: currentCycle,
+          at: new Date().toISOString(),
+        };
+      }
+
+      const { data, error } = await sb
+        .from("tombala_rooms")
+        .update({
+          drawn_numbers: updatedDrawn,
+          current_number: next,
+          status: "playing",
+          settings: nextSettings,
+          last_event: eventPayload,
+        })
+        .eq("code", code)
+        .eq("updated_at", freshRoom.updated_at)
+        .select("*");
+
+      if (error) throw error;
+      if (Array.isArray(data) && data.length > 0) {
+        return data[0];
+      }
+      // Başka bir eşzamanlı güncelleme (örn. Çinko bildirimi) olduysa taze odayla yeniden dene
     }
-
-    const { data, error } = await sb
-      .from("tombala_rooms")
-      .update({
-        drawn_numbers: updatedDrawn,
-        current_number: next,
-        status: "playing",
-        settings: nextSettings,
-        last_event: eventPayload,
-      })
-      .eq("code", code)
-      .eq("updated_at", freshRoom.updated_at)
-      .select("*")
-      .maybeSingle();
-
-    if (error) throw error;
-    return data;
+    return null;
   }
 
   async function swapPlayerCard(playerId, roomCode) {
@@ -453,78 +459,84 @@
   async function claimPrize({ roomCode, player, type }) {
     const sb = getClient();
     const code = normalizeCode(roomCode);
-    const freshRoom = await fetchRoom(code);
-    if (!freshRoom || freshRoom.status !== "playing") {
-      return { ok: false, reason: "Oyun şu an aktif değil." };
-    }
 
-    const claims = freshRoom.claims || { cinko1: null, cinko2: null, tombala: null };
-    if (claims[type]) {
-      return { ok: false, reason: "Bu ödül az önce başka bir oyuncu tarafından kazanıldı." };
-    }
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const freshRoom = await fetchRoom(code);
+      if (!freshRoom || freshRoom.status !== "playing") {
+        return { ok: false, reason: "Oyun şu an aktif değil." };
+      }
 
-    const progress = root.TombalaEngine.evaluateCardProgress(
-      player.card,
-      freshRoom.drawn_numbers,
-      player.marked,
-      claims,
-      freshRoom.settings?.bagCycle || 1
-    );
+      const claims = freshRoom.claims || { cinko1: null, cinko2: null, tombala: null };
+      if (claims[type]) {
+        return { ok: false, reason: "Bu ödül az önce başka bir oyuncu tarafından kazanıldı." };
+      }
 
-    const eligible =
-      (type === "cinko1" && progress.canClaimCinko1) ||
-      (type === "cinko2" && progress.canClaimCinko2) ||
-      (type === "tombala" && progress.canClaimTombala);
+      const progress = root.TombalaEngine.evaluateCardProgress(
+        player.card,
+        freshRoom.drawn_numbers,
+        player.marked,
+        claims,
+        freshRoom.settings?.bagCycle || 1
+      );
 
-    if (!eligible) {
-      return {
-        ok: false,
-        reason: "Kartındaki çekilmiş ve işaretlenmiş sayılar henüz bu ödül için yeterli değil.",
+      const eligible =
+        (type === "cinko1" && progress.canClaimCinko1) ||
+        (type === "cinko2" && progress.canClaimCinko2) ||
+        (type === "tombala" && progress.canClaimTombala);
+
+      if (!eligible) {
+        return {
+          ok: false,
+          reason: "Kartındaki çekilmiş ve işaretlenmiş sayılar henüz bu ödül için yeterli değil.",
+        };
+      }
+
+      const claimRecord = {
+        player_id: player.id,
+        player_name: player.name,
+        avatar_color: player.avatar_color,
+        number: freshRoom.current_number,
+        claimed_at: new Date().toISOString(),
       };
+
+      const nextClaims = { ...claims, [type]: claimRecord };
+      const nextStatus = type === "tombala" ? "finished" : freshRoom.status;
+
+      const { data, error: roomErr } = await sb
+        .from("tombala_rooms")
+        .update({
+          claims: nextClaims,
+          status: nextStatus,
+          last_event: {
+            type: "prize_claimed",
+            prize: type,
+            actor: player.name,
+            player_id: player.id,
+            at: new Date().toISOString(),
+          },
+        })
+        .eq("code", code)
+        .eq("updated_at", freshRoom.updated_at)
+        .select("*");
+
+      if (roomErr) throw roomErr;
+      const updatedRoom = Array.isArray(data) && data.length > 0 ? data[0] : null;
+      if (!updatedRoom) {
+        // Eşzamanlı sayı çekimi olduysa taze odayla otomatik yeniden dene
+        continue;
+      }
+
+      const scorePatch = {};
+      if (type === "cinko1") scorePatch.score_cinko1 = (player.score_cinko1 || 0) + 1;
+      if (type === "cinko2") scorePatch.score_cinko2 = (player.score_cinko2 || 0) + 1;
+      if (type === "tombala") scorePatch.score_tombala = (player.score_tombala || 0) + 1;
+
+      await sb.from("tombala_players").update(scorePatch).eq("id", player.id);
+
+      return { ok: true, room: updatedRoom, claim: claimRecord };
     }
 
-    const claimRecord = {
-      player_id: player.id,
-      player_name: player.name,
-      avatar_color: player.avatar_color,
-      number: freshRoom.current_number,
-      claimed_at: new Date().toISOString(),
-    };
-
-    const nextClaims = { ...claims, [type]: claimRecord };
-    const nextStatus = type === "tombala" ? "finished" : freshRoom.status;
-
-    const { data: updatedRoom, error: roomErr } = await sb
-      .from("tombala_rooms")
-      .update({
-        claims: nextClaims,
-        status: nextStatus,
-        last_event: {
-          type: "prize_claimed",
-          prize: type,
-          actor: player.name,
-          player_id: player.id,
-          at: new Date().toISOString(),
-        },
-      })
-      .eq("code", code)
-      .eq("updated_at", freshRoom.updated_at)
-      .select("*")
-      .maybeSingle();
-
-    if (roomErr) throw roomErr;
-    if (!updatedRoom) {
-      return { ok: false, reason: "Oda durumu az önce güncellendi, lütfen tekrar dene." };
-    }
-
-    const scorePatch = {};
-    if (type === "cinko1") scorePatch.score_cinko1 = (player.score_cinko1 || 0) + 1;
-    if (type === "cinko2") scorePatch.score_cinko2 = (player.score_cinko2 || 0) + 1;
-    if (type === "tombala") scorePatch.score_tombala = (player.score_tombala || 0) + 1;
-
-    await sb.from("tombala_players").update(scorePatch).eq("id", player.id);
-
-    return { ok: true, room: updatedRoom, claim: claimRecord };
+    return { ok: false, reason: "Oda durumu az önce güncellendi, lütfen tekrar dene." };
   }
 
   async function startNewRound(roomCode, currentPlayers, actorName) {

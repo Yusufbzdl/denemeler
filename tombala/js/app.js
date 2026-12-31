@@ -626,7 +626,7 @@
         for (let c = 0; c < 9; c++) {
           const val = winnerPlayer.card[r][c];
           const cell = document.createElement("div");
-          cell.className = "mini-w-cell" + (val !== null && wMarked.has(val) ? " hit" : "");
+          cell.className = "mini-w-cell" + (val !== null ? " hit" : "");
           cell.textContent = val !== null ? String(val) : "";
           els.summaryWinnerCardGrid.appendChild(cell);
         }
@@ -1088,7 +1088,16 @@
     if (state.player) {
       const updatedMe = players.find((p) => p.id === state.player.id);
       if (updatedMe) {
-        state.player = updatedMe;
+        // Oyun aktifken ve aynı karttayken başka bir güncelleme yerel işaretleri geçici olarak ezmesin
+        const sameCard = JSON.stringify(updatedMe.card) === JSON.stringify(state.player.card);
+        if (sameCard && state.room && state.room.status === "playing") {
+          const mergedMarked = Array.from(
+            new Set([...(updatedMe.marked || []), ...(state.player.marked || [])])
+          );
+          state.player = { ...updatedMe, marked: mergedMarked };
+        } else {
+          state.player = updatedMe;
+        }
       } else if (players.length > 0 && state.room) {
         // Oyuncu odadan çıkarıldıysa ana ekrana dön
         forceExitToHome("Odadan ayrıldın veya çıkarıldın.");

@@ -1339,7 +1339,7 @@ body {
   border-color: #fb7185;
 }
 
-/* Zorunlu 90 derece sağa döndürülmüş mobil yatay oyun modu */
+/* Zorunlu 90 derece sağa döndürülmüş mobil yatay oyun modu + fiziksel yatay telefonlar */
 body.force-landscape {
   padding: 0;
   margin: 0;
@@ -1360,8 +1360,8 @@ body.force-landscape .app-shell {
   height: var(--fl-h, 100vw);
   max-width: none;
   margin: 0;
-  padding: 6px 10px 10px;
-  gap: 6px;
+  padding: 4px 8px 6px;
+  gap: 4px;
   overflow-y: auto;
   overflow-x: hidden;
   transform: rotate(90deg) translateY(-100%);
@@ -1369,20 +1369,48 @@ body.force-landscape .app-shell {
   -webkit-overflow-scrolling: touch;
 }
 
+/* Hem 90° döndürülmüş modda hem fiziksel yatay telefonda sıfır taşmalı kompakt düzen */
+body.force-landscape .topbar,
+body.force-landscape .topbar-left,
+body.force-landscape .topbar-room-group,
+body.force-landscape .topbar-actions {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+
+body.force-landscape .brand-crown {
+  font-size: 0.95rem;
+}
+
 body.force-landscape .brand-text h1 {
-  font-size: 1rem;
+  font-size: 0.92rem;
+}
+
+body.force-landscape #connLabel,
+body.force-landscape #roundChip {
+  display: none;
+}
+
+body.force-landscape .status-chip {
+  padding: 2px 5px;
+  font-size: 0.66rem;
 }
 
 body.force-landscape .icon-btn,
 body.force-landscape .cap-chip {
-  height: 28px;
-  min-width: 28px;
-  padding: 0 7px;
-  font-size: 0.74rem;
+  height: 26px;
+  min-width: 26px;
+  padding: 0 6px;
+  font-size: 0.7rem;
 }
 
 body.force-landscape .room-code-pill {
-  padding: 2px 8px;
+  padding: 2px 7px;
+  gap: 4px;
+}
+
+body.force-landscape .room-code-pill strong {
+  font-size: 0.8rem;
 }
 
 body.force-landscape .room-code-pill .pill-micro {
@@ -1390,58 +1418,182 @@ body.force-landscape .room-code-pill .pill-micro {
 }
 
 body.force-landscape .game-layout {
-  grid-template-columns: minmax(0, 1.75fr) minmax(210px, 0.85fr);
-  gap: 8px;
+  grid-template-columns: minmax(0, 1.8fr) minmax(195px, 0.8fr);
+  gap: 6px;
+}
+
+body.force-landscape .main-col,
+body.force-landscape .side-col {
+  gap: 5px;
+}
+
+body.force-landscape .arena-stage {
+  gap: 5px;
 }
 
 body.force-landscape .arena-top-grid {
-  grid-template-columns: 1fr 0.85fr 0.8fr;
-  gap: 8px;
+  grid-template-columns: 1.05fr 0.75fr 0.75fr;
+  gap: 6px;
 }
 
 body.force-landscape .panel,
 body.force-landscape .panel-glass {
-  padding: 7px 9px;
-  border-radius: 12px;
+  padding: 5px 7px;
+  border-radius: 10px;
+}
+
+body.force-landscape .arena-box {
+  gap: 3px;
+}
+
+body.force-landscape .arena-box-title {
+  font-size: 0.68rem;
+}
+
+body.force-landscape .arena-subline {
+  font-size: 0.66rem;
+}
+
+body.force-landscape .recent-balls {
+  min-height: 24px;
+  gap: 3px;
+}
+
+body.force-landscape .mini-ball {
+  width: 23px;
+  height: 23px;
+  font-size: 0.68rem;
+}
+
+body.force-landscape .ball-halo {
+  padding: 4px;
 }
 
 body.force-landscape .current-ball {
-  width: 64px;
-  height: 64px;
-  font-size: 1.85rem;
+  width: 50px;
+  height: 50px;
+  font-size: 1.55rem;
+  border-width: 3px;
 }
 
 body.force-landscape .pedestal-base {
-  width: 86px;
-  height: 9px;
+  width: 68px;
+  height: 6px;
+  margin-top: -3px;
+}
+
+body.force-landscape .arena-headline {
+  display: none;
 }
 
 body.force-landscape .countdown-clock {
-  font-size: 1.35rem;
+  font-size: 1.15rem;
+}
+
+body.force-landscape .host-controls {
+  gap: 6px;
 }
 
 body.force-landscape .btn-draw-big,
-body.force-landscape .btn-dark-pill {
-  height: 32px;
-  min-width: 110px;
-  font-size: 0.8rem;
-  padding: 0 12px;
+body.force-landscape .btn-dark-pill,
+body.force-landscape .host-controls .btn {
+  height: 28px;
+  min-width: 96px;
+  font-size: 0.76rem;
+  padding: 0 10px;
+}
+
+body.force-landscape .card-header {
+  margin-bottom: 3px;
+}
+
+body.force-landscape .card-header > div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+body.force-landscape .card-header h3 {
+  font-size: 0.78rem;
+}
+
+body.force-landscape .card-stats {
+  font-size: 0.68rem;
+}
+
+body.force-landscape .tombala-card-frame {
+  padding: 4px;
+  border-radius: 10px;
+}
+
+body.force-landscape .tombala-grid {
+  gap: 2px;
+  padding: 2px;
+  border-radius: 7px;
 }
 
 body.force-landscape .t-cell {
   aspect-ratio: auto;
-  height: 34px;
-  min-height: 32px;
-  font-size: 0.95rem;
+  height: 30px;
+  min-height: 28px;
+  font-size: 0.88rem;
+  border-radius: 6px;
+}
+
+body.force-landscape .claim-actions {
+  margin-top: 4px;
+  gap: 5px;
 }
 
 body.force-landscape .claim-btn {
-  height: 30px;
-  font-size: 0.74rem;
+  height: 26px;
+  font-size: 0.72rem;
+  border-radius: 8px;
+}
+
+body.force-landscape .section-title {
+  margin-bottom: 5px;
+  font-size: 0.78rem;
 }
 
 body.force-landscape .player-list {
   max-height: 155px;
+  gap: 4px;
+}
+
+body.force-landscape .player-row {
+  padding: 5px 7px;
+  border-radius: 9px;
+}
+
+body.force-landscape .avatar {
+  width: 24px;
+  height: 24px;
+  font-size: 0.72rem;
+}
+
+body.force-landscape .player-name {
+  font-size: 0.76rem;
+}
+
+body.force-landscape .player-sub {
+  font-size: 0.64rem;
+}
+
+body.force-landscape .pill {
+  font-size: 0.64rem;
+  padding: 2px 6px;
+}
+
+body.force-landscape .prog-row {
+  grid-template-columns: 54px 14px 1fr;
+  gap: 5px;
+  margin-bottom: 4px;
+  font-size: 0.7rem;
+}
+
+body.force-landscape .prog-track {
+  height: 6px;
 }
 
 body.force-landscape .modal-backdrop {
@@ -1457,4 +1609,81 @@ body.force-landscape .modal-backdrop {
 body.force-landscape .modal-card {
   width: min(calc(var(--fl-w, 100vh) - 30px), 460px);
   max-height: calc(var(--fl-h, 100vw) - 20px);
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  body {
+    padding: 4px 8px 6px;
+  }
+  .app-shell {
+    gap: 4px;
+  }
+  .topbar,
+  .topbar-left,
+  .topbar-room-group,
+  .topbar-actions {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  #connLabel,
+  #roundChip {
+    display: none;
+  }
+  .icon-btn,
+  .cap-chip {
+    height: 26px;
+    min-width: 26px;
+    padding: 0 6px;
+    font-size: 0.7rem;
+  }
+  .game-layout {
+    grid-template-columns: minmax(0, 1.8fr) minmax(195px, 0.8fr);
+    gap: 6px;
+  }
+  .main-col,
+  .side-col,
+  .arena-stage {
+    gap: 5px;
+  }
+  .arena-top-grid {
+    grid-template-columns: 1.05fr 0.75fr 0.75fr;
+    gap: 6px;
+  }
+  .panel,
+  .panel-glass {
+    padding: 5px 7px;
+    border-radius: 10px;
+  }
+  .current-ball {
+    width: 50px;
+    height: 50px;
+    font-size: 1.55rem;
+  }
+  .arena-headline {
+    display: none;
+  }
+  .countdown-clock {
+    font-size: 1.15rem;
+  }
+  .btn-draw-big,
+  .btn-dark-pill,
+  .host-controls .btn {
+    height: 28px;
+    min-width: 96px;
+    font-size: 0.76rem;
+    padding: 0 10px;
+  }
+  .t-cell {
+    aspect-ratio: auto;
+    height: 30px;
+    min-height: 28px;
+    font-size: 0.88rem;
+  }
+  .claim-btn {
+    height: 26px;
+    font-size: 0.72rem;
+  }
+  .player-list {
+    max-height: 155px;
+  }
 }

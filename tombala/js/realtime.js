@@ -82,6 +82,7 @@
       allowCardSwap: true,
       hostPlays: true,
       autoMarkHint: false,
+      bagCycle: 1,
       ...(settings || {}),
     };
 
@@ -241,24 +242,48 @@
     if (!freshRoom || freshRoom.status !== "playing") return null;
 
     const currentDrawn = Array.isArray(freshRoom.drawn_numbers) ? freshRoom.drawn_numbers : [];
-    const next = root.TombalaEngine.drawNextNumber(currentDrawn);
-    if (next === null) return null;
+    const currentSettings = freshRoom.settings || {};
+    const currentCycle = Number(currentSettings.bagCycle || 1);
 
-    const updatedDrawn = [...currentDrawn, next];
-    const nextStatus = updatedDrawn.length >= 90 ? "finished" : "playing";
+    let updatedDrawn;
+    let next;
+    let nextSettings = currentSettings;
+    let eventPayload;
+
+    if (currentDrawn.length >= 90) {
+      // 90 taş tamamlandı ama henüz Tombala olmadı -> kaçırılan sayılar için torba yeniden karılır
+      const nextCycle = currentCycle + 1;
+      next = root.TombalaEngine.drawNextNumber([]);
+      updatedDrawn = [next];
+      nextSettings = { ...currentSettings, bagCycle: nextCycle };
+      eventPayload = {
+        type: "bag_refilled",
+        cycle: nextCycle,
+        number: next,
+        total: 1,
+        at: new Date().toISOString(),
+      };
+    } else {
+      next = root.TombalaEngine.drawNextNumber(currentDrawn);
+      if (next === null) return null;
+      updatedDrawn = [...currentDrawn, next];
+      eventPayload = {
+        type: "number_drawn",
+        number: next,
+        total: updatedDrawn.length,
+        cycle: currentCycle,
+        at: new Date().toISOString(),
+      };
+    }
 
     const { data, error } = await sb
       .from("tombala_rooms")
       .update({
         drawn_numbers: updatedDrawn,
         current_number: next,
-        status: nextStatus,
-        last_event: {
-          type: "number_drawn",
-          number: next,
-          total: updatedDrawn.length,
-          at: new Date().toISOString(),
-        },
+        status: "playing",
+        settings: nextSettings,
+        last_event: eventPayload,
       })
       .eq("code", code)
       .eq("updated_at", freshRoom.updated_at)
@@ -310,7 +335,8 @@
       player.card,
       freshRoom.drawn_numbers,
       player.marked,
-      claims
+      claims,
+      freshRoom.settings?.bagCycle || 1
     );
 
     const eligible =
@@ -387,11 +413,14 @@
     );
     await Promise.all(updates);
 
+    const resetSettings = { ...(freshRoom.settings || {}), bagCycle: 1 };
+
     const { data, error } = await sb
       .from("tombala_rooms")
       .update({
         status: "lobby",
         round_number: (freshRoom.round_number || 1) + 1,
+        settings: resetSettings,
         drawn_numbers: [],
         current_number: null,
         claims: { cinko1: null, cinko2: null, tombala: null },
@@ -433,6 +462,39 @@
       .from("tombala_players")
       .update({ last_seen_at: new Date().toISOString() })
       .eq("id", playerId);
+  }
+
+  async function fetchMessages(roomCode) {
+    const code = normalizeCode(roomCode);
+    const sb = getClient();
+    const { data, error } = await sb
+      .from("tombala_messages")
+      .select("*")
+      .eq("room_code", code)
+      .order("created_at", { ascending: true })
+      .limit(60);
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function sendMessage({ roomCode, player, body }) {
+    const code = normalizeCode(roomCode);
+    const clean = String(body || "").trim().slice(0, 200);
+    if (!clean) return null;
+    const sb = getClient();
+    const { data, error } = await sb
+      .from("tombala_messages")
+      .insert({
+        room_code: code,
+        player_id: player.id,
+        player_name: player.name,
+        avatar_color: player.avatar_color || "crimson",
+        body: clean,
+      })
+      .select("*")
+      .single();
+    if (error) throw error;
+    return data;
   }
 
   function unsubscribe() {
@@ -480,6 +542,20 @@
           } catch (_) {}
         }
       )
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "tombala_messages",
+          filter: `room_code=eq.${code}`,
+        },
+        (payload) => {
+          if (payload.new && handlers.onMessageReceived) {
+            handlers.onMessageReceived(payload.new);
+          }
+        }
+      )
       .subscribe((status) => {
         if (handlers.onStatusChange) handlers.onStatusChange(status);
       });
@@ -503,6 +579,8 @@
     startNewRound,
     leaveRoom,
     touchPlayer,
+    fetchMessages,
+    sendMessage,
     subscribeToRoom,
     unsubscribe,
   };

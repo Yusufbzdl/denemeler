@@ -255,11 +255,13 @@
   /**
    * Çekilen sayılar ve oyuncunun işaretlediklerine göre kart ilerlemesini ve
    * geçerli Çinko / Tombala haklarını hesaplar.
+   * bagCycle > 1 ise 90 sayı en az bir kez çekilmiş olduğundan önceki döngü işaretleri geçerlidir.
    */
-  function evaluateCardProgress(card, drawnNumbers, markedNumbers, claims) {
+  function evaluateCardProgress(card, drawnNumbers, markedNumbers, claims, bagCycle) {
     const drawnSet = new Set(Array.isArray(drawnNumbers) ? drawnNumbers : []);
     const markedSet = new Set(Array.isArray(markedNumbers) ? markedNumbers : []);
     const safeClaims = claims || { cinko1: null, cinko2: null, tombala: null };
+    const allSeenOnce = Number(bagCycle || 1) > 1;
 
     const completedRowsByMark = [];
     const completedRowsByDraw = [];
@@ -275,7 +277,7 @@
       let rowAllMarkedValid = true;
 
       for (const n of rowNums) {
-        const isDrawn = drawnSet.has(n);
+        const isDrawn = allSeenOnce || drawnSet.has(n);
         const isMarked = markedSet.has(n);
         if (!isDrawn) rowAllDrawn = false;
         if (!(isDrawn && isMarked)) rowAllMarkedValid = false;

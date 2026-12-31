@@ -15,6 +15,7 @@
     room: null,
     player: null,
     players: [],
+    messages: [],
     selectedColor: "crimson",
     lastSpokenNumber: null,
     lastEventKey: null,
@@ -24,6 +25,11 @@
     drawingBusy: false,
     claimingBusy: false,
     boardVisible: false,
+    chatVisible: false,
+    unreadChatCount: 0,
+    lastChatSentAt: 0,
+    rotateHintDismissed: false,
+    summaryShownForRound: null,
   };
 
   // DOM elemanları
@@ -45,6 +51,7 @@
     btnJoinRoom: document.getElementById("btnJoinRoom"),
     btnCreateRoom: document.getElementById("btnCreateRoom"),
     homeError: document.getElementById("homeError"),
+    btnLandscape: document.getElementById("btnLandscape"),
     btnSfx: document.getElementById("btnSfx"),
     btnVoice: document.getElementById("btnVoice"),
     btnTheme: document.getElementById("btnTheme"),
@@ -55,6 +62,8 @@
     connDot: document.getElementById("connDot"),
     connLabel: document.getElementById("connLabel"),
     roundChip: document.getElementById("roundChip"),
+    rotateHintBanner: document.getElementById("rotateHintBanner"),
+    btnDismissRotate: document.getElementById("btnDismissRotate"),
     celebrationBanner: document.getElementById("celebrationBanner"),
     lobbyPanel: document.getElementById("lobbyPanel"),
     lobbyStatusText: document.getElementById("lobbyStatusText"),
@@ -75,9 +84,6 @@
     btnDrawNext: document.getElementById("btnDrawNext"),
     btnToggleAuto: document.getElementById("btnToggleAuto"),
     btnNewRound: document.getElementById("btnNewRound"),
-    prizeCinko1: document.getElementById("prizeCinko1"),
-    prizeCinko2: document.getElementById("prizeCinko2"),
-    prizeTombala: document.getElementById("prizeTombala"),
     cardStats: document.getElementById("cardStats"),
     btnSwapCard: document.getElementById("btnSwapCard"),
     spectatorNote: document.getElementById("spectatorNote"),
@@ -89,8 +95,20 @@
     btnClaimTombala: document.getElementById("btnClaimTombala"),
     playerCountChip: document.getElementById("playerCountChip"),
     playerList: document.getElementById("playerList"),
+    chatUnreadBadge: document.getElementById("chatUnreadBadge"),
+    btnToggleChat: document.getElementById("btnToggleChat"),
+    chatBodyWrap: document.getElementById("chatBodyWrap"),
+    chatMessages: document.getElementById("chatMessages"),
+    inputChatMsg: document.getElementById("inputChatMsg"),
+    btnSendChat: document.getElementById("btnSendChat"),
     btnToggleBoard: document.getElementById("btnToggleBoard"),
     boardGrid: document.getElementById("boardGrid"),
+    summaryModal: document.getElementById("summaryModal"),
+    summaryWinners: document.getElementById("summaryWinners"),
+    summaryStandings: document.getElementById("summaryStandings"),
+    btnCloseSummary: document.getElementById("btnCloseSummary"),
+    btnSummaryNewRound: document.getElementById("btnSummaryNewRound"),
+    btnSummaryOk: document.getElementById("btnSummaryOk"),
     toastContainer: document.getElementById("toastContainer"),
     confettiCanvas: document.getElementById("confettiCanvas"),
   };
@@ -150,6 +168,19 @@
 
   function isHost() {
     return Boolean(state.room && state.player && state.room.host_id === state.player.id);
+  }
+
+  async function tryLockLandscape(withFullscreen) {
+    try {
+      if (withFullscreen && document.documentElement.requestFullscreen && !document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      }
+      if (screen.orientation && typeof screen.orientation.lock === "function") {
+        await screen.orientation.lock("landscape");
+      }
+    } catch (_) {
+      // iOS Safari veya tam ekran izni olmayan tarayıcılarda sessizce geç
+    }
   }
 
   /* -------------------- Konfeti Efekti -------------------- */
@@ -323,10 +354,15 @@
     // Lobi vs Oyun görünümü
     const inLobby = room.status === "lobby";
     const isFinished = room.status === "finished";
+    const isPlaying = room.status === "playing";
     els.lobbyPanel.classList.toggle("hidden", !inLobby);
     els.drawPanel.classList.toggle("hidden", inLobby);
+    els.btnLandscape.classList.toggle("hidden", inLobby);
+    els.rotateHintBanner.classList.toggle("hidden", !isPlaying || state.rotateHintDismissed);
     if (inLobby) {
       els.celebrationBanner.classList.add("hidden");
+      els.summaryModal.classList.add("hidden");
+      state.summaryShownForRound = null;
     }
 
     if (inLobby) {
@@ -346,17 +382,25 @@
       // Çekiliş alanı
       const drawn = room.drawn_numbers || [];
       const latest = room.current_number;
+      const bagCycle = Number(settings.bagCycle || 1);
       els.currentBall.textContent = latest ? String(latest) : "—";
 
       if (isFinished) {
         stopAutoDraw();
         els.drawHeadline.textContent = room.claims?.tombala
           ? `🏆 Tombala: ${room.claims.tombala.player_name}`
-          : "Tüm sayılar çekildi";
+          : "Oyun tamamlandı";
+        if (state.summaryShownForRound !== room.round_number) {
+          state.summaryShownForRound = room.round_number;
+          openSummaryModal();
+        }
       } else {
-        els.drawHeadline.textContent = latest ? `Çekilen Sayı: ${latest}` : "İlk sayı bekleniyor...";
+        els.drawHeadline.textContent = latest ? `Aktif Sayı: ${latest}` : "İlk sayı bekleniyor...";
       }
-      els.drawSubline.textContent = `${drawn.length} / 90 taş çekildi`;
+      els.drawSubline.textContent =
+        bagCycle > 1
+          ? `${drawn.length} / 90 taş • ${bagCycle}. Torba Döngüsü`
+          : `${drawn.length} / 90 taş çekildi`;
 
       // Son 6 sayı
       els.recentBalls.innerHTML = "";
@@ -380,11 +424,6 @@
 
         els.btnNewRound.classList.toggle("hidden", !isFinished);
       }
-
-      // Ödül rozetleri
-      renderPrizeSlot(els.prizeCinko1, "1. Çinko", room.claims?.cinko1);
-      renderPrizeSlot(els.prizeCinko2, "2. Çinko", room.claims?.cinko2);
-      renderPrizeSlot(els.prizeTombala, "Tombala", room.claims?.tombala);
     }
 
     // İzleyici mi?
@@ -402,33 +441,71 @@
     renderBoardGrid();
   }
 
-  function renderPrizeSlot(slotEl, label, claim) {
-    slotEl.classList.toggle("won", Boolean(claim));
-    const titleEl = slotEl.querySelector(".prize-title");
-    const winEl = slotEl.querySelector(".prize-winner");
-    titleEl.textContent = label;
-    winEl.textContent = claim ? `🎉 ${claim.player_name}` : "Henüz yok";
+  function openSummaryModal() {
+    if (!state.room) return;
+    const claims = state.room.claims || {};
+    els.summaryWinners.innerHTML = "";
+
+    const rows = [
+      { label: "🏆 Tombala", claim: claims.tombala, gold: true },
+      { label: "🥈 2. Çinko", claim: claims.cinko2, gold: false },
+      { label: "🥉 1. Çinko", claim: claims.cinko1, gold: false },
+    ];
+
+    rows.forEach((item) => {
+      const div = document.createElement("div");
+      div.className = "summary-winner-row" + (item.gold ? " gold" : "");
+      const left = document.createElement("span");
+      left.textContent = item.label;
+      const right = document.createElement("span");
+      right.textContent = item.claim ? item.claim.player_name : "—";
+      div.appendChild(left);
+      div.appendChild(right);
+      els.summaryWinners.appendChild(div);
+    });
+
+    els.summaryStandings.innerHTML = "";
+    const sorted = (state.players || [])
+      .filter((p) => !p.is_spectator)
+      .slice()
+      .sort((a, b) => (b.marked?.length || 0) - (a.marked?.length || 0));
+
+    sorted.forEach((p) => {
+      const row = document.createElement("div");
+      row.className = "summary-winner-row";
+      const left = document.createElement("span");
+      left.textContent = p.name;
+      const right = document.createElement("span");
+      right.textContent = `${(p.marked || []).length} / 15 taş`;
+      row.appendChild(left);
+      row.appendChild(right);
+      els.summaryStandings.appendChild(row);
+    });
+
+    els.btnSummaryNewRound.classList.toggle("hidden", !isHost());
+    els.summaryModal.classList.remove("hidden");
   }
 
   function renderPlayerCard() {
     const room = state.room;
     const me = state.player;
-    const drawnSet = new Set(room.drawn_numbers || []);
     const markedSet = new Set(me.marked || []);
     const showHint = Boolean(room.settings?.autoMarkHint);
+    const activeNum = room.current_number;
+    const bagCycle = Number(room.settings?.bagCycle || 1);
 
     const progress = Engine.evaluateCardProgress(
       me.card,
       room.drawn_numbers || [],
       me.marked || [],
-      room.claims || {}
+      room.claims || {},
+      bagCycle
     );
 
     els.cardStats.textContent =
       room.status === "lobby"
-        ? "Oyun başlayınca çekilen sayılara dokunarak taş koy"
-        : `${progress.validMarkedCount}/15 işaretli • ${progress.remainingCount} kaldı` +
-          (progress.missedCount > 0 ? ` (${progress.missedCount} kaçırılmış)` : "");
+        ? "Sadece o an çekilen aktif sayıyı işaretleyebilirsin"
+        : `${progress.validMarkedCount}/15 yerleşti • ${progress.remainingCount} kaldı`;
 
     els.tombalaGrid.innerHTML = "";
 
@@ -444,17 +521,17 @@
           btn.setAttribute("aria-hidden", "true");
         } else {
           const isMarked = markedSet.has(val);
-          const isDrawn = drawnSet.has(val);
+          const isCurrent = room.status === "playing" && val === activeNum;
           btn.className = "t-cell num";
           if (isMarked) btn.classList.add("marked");
-          if (showHint && isDrawn && !isMarked) btn.classList.add("hint");
+          if (showHint && isCurrent && !isMarked) btn.classList.add("hint");
 
           const span = document.createElement("span");
           span.textContent = String(val);
           btn.appendChild(span);
 
           btn.setAttribute("aria-label", `Sayı ${val}${isMarked ? " işaretli" : ""}`);
-          btn.addEventListener("click", () => handleCellClick(val, btn));
+          btn.addEventListener("click", () => handleCellClick(val));
         }
 
         els.tombalaGrid.appendChild(btn);
@@ -477,11 +554,22 @@
   }
 
   function renderPlayersList() {
-    const players = state.players || [];
+    const claims = state.room?.claims || {};
+    const tombalaWinnerId = claims.tombala?.player_id || null;
+    const cinko2WinnerId = claims.cinko2?.player_id || null;
+    const cinko1WinnerId = claims.cinko1?.player_id || null;
+
+    const players = (state.players || []).slice().sort((a, b) => {
+      if (a.id === tombalaWinnerId) return -1;
+      if (b.id === tombalaWinnerId) return 1;
+      const aCount = a.is_spectator ? -1 : (Array.isArray(a.marked) ? a.marked.length : 0);
+      const bCount = b.is_spectator ? -1 : (Array.isArray(b.marked) ? b.marked.length : 0);
+      if (bCount !== aCount) return bCount - aCount;
+      return (b.score_tombala || 0) - (a.score_tombala || 0);
+    });
+
     els.playerCountChip.textContent = `${players.length} kişi`;
     els.playerList.innerHTML = "";
-
-    const drawnCount = (state.room?.drawn_numbers || []).length;
 
     players.forEach((p) => {
       const row = document.createElement("div");
@@ -511,14 +599,14 @@
 
       const subEl = document.createElement("div");
       subEl.className = "player-sub";
-      const totalWins = (p.score_cinko1 || 0) + (p.score_cinko2 || 0) + (p.score_tombala || 0);
+      const totalTombala = p.score_tombala || 0;
+      const totalCinko = (p.score_cinko1 || 0) + (p.score_cinko2 || 0);
       if (p.is_spectator) {
-        subEl.textContent = "Çekilişçi (İzleyici)";
-      } else if (drawnCount > 0) {
-        const rem = Math.max(0, 15 - (Array.isArray(p.marked) ? p.marked.length : 0));
-        subEl.textContent = `${rem} taş kaldı` + (totalWins > 0 ? ` • 🏆 ${p.score_tombala || 0}` : "");
+        subEl.textContent = "Çekilişçi";
+      } else if (totalTombala > 0 || totalCinko > 0) {
+        subEl.textContent = `🏆 ${totalTombala} Tombala • ${totalCinko} Çinko`;
       } else {
-        subEl.textContent = totalWins > 0 ? `Skor: ${p.score_tombala || 0} Tombala, ${(p.score_cinko1 || 0) + (p.score_cinko2 || 0)} Çinko` : "Kartı hazır";
+        subEl.textContent = p.is_host ? "Oda Kurucu" : "Oyuncu";
       }
 
       info.appendChild(nameEl);
@@ -529,7 +617,31 @@
       const badges = document.createElement("div");
       badges.className = "player-badges";
 
-      if (p.is_host) {
+      if (p.id === tombalaWinnerId) {
+        const t = document.createElement("span");
+        t.className = "pill pill-tombala";
+        t.textContent = "🏆 Tombala";
+        badges.appendChild(t);
+      } else if (p.id === cinko2WinnerId) {
+        const c2 = document.createElement("span");
+        c2.className = "pill pill-win";
+        c2.textContent = "2. Çinko";
+        badges.appendChild(c2);
+      } else if (p.id === cinko1WinnerId) {
+        const c1 = document.createElement("span");
+        c1.className = "pill pill-win";
+        c1.textContent = "1. Çinko";
+        badges.appendChild(c1);
+      }
+
+      if (!p.is_spectator) {
+        const placed = Array.isArray(p.marked) ? p.marked.length : 0;
+        const cnt = document.createElement("span");
+        cnt.className = "pill pill-count";
+        cnt.textContent = `${placed}/15`;
+        cnt.title = `${placed} taş yerleştirdi`;
+        badges.appendChild(cnt);
+      } else if (p.is_host) {
         const h = document.createElement("span");
         h.className = "pill pill-host";
         h.textContent = "Kurucu";
@@ -540,6 +652,51 @@
       row.appendChild(badges);
       els.playerList.appendChild(row);
     });
+  }
+
+  function renderChatMessages() {
+    els.chatMessages.innerHTML = "";
+    if (!state.messages || state.messages.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "chat-empty";
+      empty.textContent = "Henüz mesaj yok. İlk mesajı sen gönder!";
+      els.chatMessages.appendChild(empty);
+      return;
+    }
+
+    state.messages.forEach((m) => {
+      const wrap = document.createElement("div");
+      wrap.className = "chat-msg" + (state.player && m.player_id === state.player.id ? " mine" : "");
+
+      const head = document.createElement("div");
+      head.className = "chat-msg-head";
+      const author = document.createElement("span");
+      author.style.color = getThemeMeta(m.avatar_color).bg;
+      author.textContent = m.player_name;
+      const time = document.createElement("span");
+      time.className = "chat-msg-time";
+      const d = m.created_at ? new Date(m.created_at) : new Date();
+      time.textContent = d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+
+      head.appendChild(author);
+      head.appendChild(time);
+
+      const body = document.createElement("div");
+      body.className = "chat-msg-body";
+      body.textContent = m.body;
+
+      wrap.appendChild(head);
+      wrap.appendChild(body);
+      els.chatMessages.appendChild(wrap);
+    });
+
+    els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+  }
+
+  function syncChatUnreadBadge() {
+    const hasUnread = !state.chatVisible && state.unreadChatCount > 0;
+    els.chatUnreadBadge.classList.toggle("hidden", !hasUnread);
+    els.chatUnreadBadge.textContent = String(state.unreadChatCount);
   }
 
   /* -------------------- Olay Tepkileri (Ses & Kutlama) -------------------- */
@@ -585,12 +742,17 @@
           AudioFX.speakText(`${label}! Tebrikler ${ev.actor}`);
           launchConfetti(2000);
         }
+      } else if (ev.type === "bag_refilled") {
+        showToast(`🔄 90 taş tamamlandı — kaçırılan sayılar için torba yeniden karıldı (${ev.cycle}. Döngü)!`, "ok");
       } else if (ev.type === "new_round") {
         els.celebrationBanner.classList.add("hidden");
+        els.summaryModal.classList.add("hidden");
+        state.summaryShownForRound = null;
         state.lastSpokenNumber = null;
         showToast(`Tur ${ev.round} başladı! Yeni kartlar dağıtıldı.`, "ok");
       } else if (ev.type === "game_started") {
         els.celebrationBanner.classList.add("hidden");
+        tryLockLandscape(false);
         showToast("Oyun başladı! Bol şans 🍀", "ok");
       }
     }
@@ -611,32 +773,19 @@
 
   /* -------------------- Kullanıcı Etkileşimleri -------------------- */
 
-  async function handleCellClick(num, btnEl) {
+  async function handleCellClick(num) {
     if (!state.room || !state.player) return;
-    if (state.room.status !== "playing") {
-      showToast("Oyun başladığında sayıları işaretleyebilirsin.");
-      return;
-    }
-
-    const drawnSet = new Set(state.room.drawn_numbers || []);
-    if (!drawnSet.has(num)) {
-      AudioFX.playError();
-      btnEl.classList.remove("shake");
-      void btnEl.offsetWidth;
-      btnEl.classList.add("shake");
-      showToast(`${num} henüz torbadan çekilmedi!`, "err");
-      return;
-    }
+    if (state.room.status !== "playing") return;
 
     const currentMarked = Array.isArray(state.player.marked) ? state.player.marked.slice() : [];
-    const idx = currentMarked.indexOf(num);
-    if (idx >= 0) {
-      currentMarked.splice(idx, 1);
-      AudioFX.playUnmark();
-    } else {
-      currentMarked.push(num);
-      AudioFX.playMark();
-    }
+    // Zaten işaretliyse değiştirme (yanlışlıkla silmeyi önle)
+    if (currentMarked.includes(num)) return;
+
+    // Yalnızca o an aktif olarak çekilen son sayı işaretlenebilir; geçmiş veya çekilmemişse sessizce yoksay (uyarı yok)
+    if (num !== state.room.current_number) return;
+
+    currentMarked.push(num);
+    AudioFX.playMark();
 
     // İyimser güncelleme (anında tepki)
     state.player = { ...state.player, marked: currentMarked };
@@ -644,9 +793,32 @@
 
     try {
       await RT.updatePlayerMarked(state.player.id, currentMarked);
-    } catch (_) {
-      showToast("İşaret kaydedilirken bağlantı sorunu oluştu.", "err");
+    } catch (_) {}
+  }
+
+  async function handleSendChat(rawText) {
+    if (!state.room || !state.player) return;
+    const text = String(rawText ?? els.inputChatMsg.value).trim();
+    if (!text) return;
+    const now = Date.now();
+    if (now - state.lastChatSentAt < 700) return;
+    state.lastChatSentAt = now;
+
+    if (rawText === undefined) {
+      els.inputChatMsg.value = "";
     }
+
+    try {
+      const sent = await RT.sendMessage({
+        roomCode: state.room.code,
+        player: state.player,
+        body: text,
+      });
+      if (sent && !state.messages.some((m) => m.id === sent.id)) {
+        state.messages.push(sent);
+        renderChatMessages();
+      }
+    } catch (_) {}
   }
 
   async function handleClaim(type) {
@@ -729,13 +901,30 @@
     els.roomView.classList.remove("hidden");
     els.celebrationBanner.classList.add("hidden");
 
-    const players = await RT.fetchPlayers(room.code);
+    const [players, messages] = await Promise.all([
+      RT.fetchPlayers(room.code),
+      RT.fetchMessages(room.code).catch(() => []),
+    ]);
     state.players = players;
+    state.messages = messages;
+    state.unreadChatCount = 0;
     renderAll();
+    renderChatMessages();
+    syncChatUnreadBadge();
 
     RT.subscribeToRoom(room.code, {
       onRoomUpdate: handleRoomUpdateFromServer,
       onPlayersUpdate: handlePlayersUpdateFromServer,
+      onMessageReceived: (msg) => {
+        if (!msg || state.messages.some((m) => m.id === msg.id)) return;
+        state.messages.push(msg);
+        if (state.messages.length > 80) state.messages.shift();
+        renderChatMessages();
+        if (!state.chatVisible && (!state.player || msg.player_id !== state.player.id)) {
+          state.unreadChatCount += 1;
+          syncChatUnreadBadge();
+        }
+      },
       onStatusChange: (status) => {
         const online = status === "SUBSCRIBED";
         els.connDot.className = "dot " + (online ? "online" : status === "CHANNEL_ERROR" ? "offline" : "");
@@ -1003,6 +1192,45 @@
       state.boardVisible = !state.boardVisible;
       els.boardGrid.classList.toggle("hidden", !state.boardVisible);
       els.btnToggleBoard.textContent = state.boardVisible ? "Gizle" : "Göster";
+    });
+
+    els.btnToggleChat.addEventListener("click", () => {
+      state.chatVisible = !state.chatVisible;
+      els.chatBodyWrap.classList.toggle("hidden", !state.chatVisible);
+      els.btnToggleChat.textContent = state.chatVisible ? "Gizle" : "Aç";
+      if (state.chatVisible) {
+        state.unreadChatCount = 0;
+        syncChatUnreadBadge();
+        renderChatMessages();
+      }
+    });
+
+    els.btnSendChat.addEventListener("click", () => handleSendChat());
+    els.inputChatMsg.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        handleSendChat();
+      }
+    });
+
+    document.querySelectorAll(".react-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const msg = chip.getAttribute("data-msg");
+        if (msg) handleSendChat(msg);
+      });
+    });
+
+    els.btnLandscape.addEventListener("click", () => tryLockLandscape(true));
+    els.btnDismissRotate.addEventListener("click", () => {
+      state.rotateHintDismissed = true;
+      els.rotateHintBanner.classList.add("hidden");
+    });
+
+    els.btnCloseSummary.addEventListener("click", () => els.summaryModal.classList.add("hidden"));
+    els.btnSummaryOk.addEventListener("click", () => els.summaryModal.classList.add("hidden"));
+    els.btnSummaryNewRound.addEventListener("click", () => {
+      els.summaryModal.classList.add("hidden");
+      els.btnNewRound.click();
     });
 
     // Sekme tekrar aktif olunca anında senkronize et

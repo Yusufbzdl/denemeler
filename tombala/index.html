@@ -20,6 +20,9 @@
       </div>
 
       <div class="topbar-actions">
+        <button id="btnLandscape" class="icon-btn hidden" type="button" title="Tam ekran yatay mod" aria-label="Yatay tam ekran">
+          📱
+        </button>
         <button id="btnSfx" class="icon-btn" type="button" title="Ses efektlerini aç/kapat" aria-label="Ses efektleri">
           🔊
         </button>
@@ -120,6 +123,11 @@
         </div>
       </section>
 
+      <div id="rotateHintBanner" class="rotate-hint hidden">
+        <span>📱 Daha rahat oynamak için telefonunu <strong>yatay</strong> çevirebilirsin</span>
+        <button id="btnDismissRotate" class="btn btn-secondary btn-sm" type="button">Tamam</button>
+      </div>
+
       <div id="celebrationBanner" class="celebration-banner hidden" role="status"></div>
 
       <div class="game-layout">
@@ -196,21 +204,6 @@
                 <button id="btnNewRound" class="btn btn-ok hidden" type="button">🔄 Yeni Tur Başlat</button>
               </div>
             </div>
-
-            <div class="prizes-bar">
-              <div id="prizeCinko1" class="prize-slot">
-                <span class="prize-title">1. Çinko</span>
-                <span class="prize-winner">Henüz yok</span>
-              </div>
-              <div id="prizeCinko2" class="prize-slot">
-                <span class="prize-title">2. Çinko</span>
-                <span class="prize-winner">Henüz yok</span>
-              </div>
-              <div id="prizeTombala" class="prize-slot">
-                <span class="prize-title">Tombala</span>
-                <span class="prize-winner">Henüz yok</span>
-              </div>
-            </div>
           </section>
 
           <!-- OYUNCU KARTI -->
@@ -245,10 +238,45 @@
         <aside class="side-col">
           <section class="panel">
             <div class="section-title">
-              <span>Oyuncular</span>
+              <span>Oyuncular & Durum</span>
               <span id="playerCountChip" class="pill">0 kişi</span>
             </div>
             <div id="playerList" class="player-list"></div>
+          </section>
+
+          <section class="panel chat-panel">
+            <div class="section-title">
+              <span style="display:inline-flex;align-items:center;gap:8px;">
+                💬 Oda Sohbeti
+                <span id="chatUnreadBadge" class="unread-badge hidden">0</span>
+              </span>
+              <button id="btnToggleChat" class="btn btn-secondary btn-sm" type="button">Aç</button>
+            </div>
+
+            <div id="chatBodyWrap" class="chat-body-wrap hidden">
+              <div id="chatMessages" class="chat-messages"></div>
+
+              <div class="quick-reactions" aria-label="Hızlı tepkiler">
+                <button class="react-chip" type="button" data-msg="🍀 Bol şans!">🍀</button>
+                <button class="react-chip" type="button" data-msg="😱 Tek sayı kaldı!">😱 Tek kaldı</button>
+                <button class="react-chip" type="button" data-msg="🎉 Tebrikler!">🎉 Tebrikler</button>
+                <button class="react-chip" type="button" data-msg="🔥">🔥</button>
+                <button class="react-chip" type="button" data-msg="👏">👏</button>
+                <button class="react-chip" type="button" data-msg="😂">😂</button>
+              </div>
+
+              <div class="chat-input-row">
+                <input
+                  id="inputChatMsg"
+                  class="input chat-input"
+                  type="text"
+                  maxlength="200"
+                  placeholder="Mesaj yaz..."
+                  autocomplete="off"
+                />
+                <button id="btnSendChat" class="btn btn-primary btn-sm" type="button">Gönder</button>
+              </div>
+            </div>
           </section>
 
           <section class="panel">
@@ -261,6 +289,22 @@
         </aside>
       </div>
     </main>
+  </div>
+
+  <!-- TUR SONU KAZANANLAR ÖZETİ MODALI -->
+  <div id="summaryModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="summaryTitle">
+    <div class="modal-card panel">
+      <div class="section-title" style="margin-bottom: 14px;">
+        <span id="summaryTitle">🏆 Tur Sonu Kazananlar</span>
+        <button id="btnCloseSummary" class="icon-btn" type="button" aria-label="Kapat">✕</button>
+      </div>
+      <div id="summaryWinners" class="summary-winners"></div>
+      <div id="summaryStandings" class="summary-standings"></div>
+      <div class="summary-actions">
+        <button id="btnSummaryNewRound" class="btn btn-ok btn-full hidden" type="button">🔄 Yeni Tur Başlat</button>
+        <button id="btnSummaryOk" class="btn btn-secondary btn-full" type="button">Kapat</button>
+      </div>
+    </div>
   </div>
 
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>

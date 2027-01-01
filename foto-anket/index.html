@@ -213,9 +213,14 @@
 
               <div id="createErrorBox" class="alert-box error hidden" role="alert"></div>
 
-              <button type="submit" class="btn btn-primary btn-lg btn-block" id="publishSurveyBtn">
-                🚀 Anketi Yayınla ve Link Al
-              </button>
+              <div class="publish-actions-stack">
+                <button type="submit" class="btn btn-primary btn-lg btn-block" id="publishSurveyBtn">
+                  🚀 Anketi Yayınla ve Link Al
+                </button>
+                <button type="button" class="btn btn-outline btn-block" id="exportGoogleFormsDraftBtn">
+                  📝 Google Forms'a Aktar (Otomatik)
+                </button>
+              </div>
             </form>
           </div>
         </div>
@@ -263,6 +268,7 @@
               <button type="button" class="btn btn-sm btn-primary" id="copyLinkBtn">🔗 Linki Kopyala</button>
               <button type="button" class="btn btn-sm btn-secondary" id="whatsappShareBtn">💬 WhatsApp</button>
               <button type="button" class="btn btn-sm btn-outline" id="openQrBtn">📱 QR Kod</button>
+              <button type="button" class="btn btn-sm btn-outline" id="exportGoogleFormsLiveBtn">📝 Google Forms</button>
               <button type="button" class="btn btn-sm btn-outline hidden" id="toggleResultsTabBtn">📊 Sonuçları Gör</button>
             </div>
 
@@ -333,6 +339,61 @@
         <div id="mineList" class="mine-list"></div>
       </section>
     </main>
+  </div>
+
+  <!-- GOOGLE FORMS AKTARIM MODALI -->
+  <div id="gformsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gformsModalTitle">
+    <div class="modal-card modal-card-wide">
+      <div class="modal-header">
+        <h3 id="gformsModalTitle">📝 Google Forms'a Aktar</h3>
+        <button type="button" class="icon-btn" id="closeGformsModalBtn" aria-label="Kapat">✕</button>
+      </div>
+
+      <p class="muted" style="margin:0 0 14px;font-size:0.86rem;">
+        Aşağıdaki <strong>3 kolay adımla</strong> tüm sorular ve şıklar 5 saniyede kendi Google hesabında gerçek bir <strong>Google Form</strong> olarak oluşur:
+      </p>
+
+      <div class="gforms-steps">
+        <div class="gforms-step" id="gformsStep1">
+          <div class="gforms-step-num">1</div>
+          <div class="gforms-step-body">
+            <strong>Hazır Form Kodunu Kopyala</strong>
+            <small class="muted">Tüm soruların ve şıkların otomatik hazırlandı.</small>
+            <button type="button" class="btn btn-primary btn-sm" id="gformsCopyCodeBtn" style="margin-top:8px;">
+              📋 1. Kodu Kopyala
+            </button>
+          </div>
+        </div>
+
+        <div class="gforms-step" id="gformsStep2">
+          <div class="gforms-step-num">2</div>
+          <div class="gforms-step-body">
+            <strong>Google Script Sayfasını Aç</strong>
+            <small class="muted">Yeni sekmede Google'ın ücretsiz script sayfası açılır.</small>
+            <a href="https://script.new" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" id="gformsOpenScriptBtn" style="margin-top:8px;">
+              🌐 2. script.new Aç ↗
+            </a>
+          </div>
+        </div>
+
+        <div class="gforms-step" id="gformsStep3">
+          <div class="gforms-step-num">3</div>
+          <div class="gforms-step-body">
+            <strong>Yapıştır ve Çalıştır'a Bas</strong>
+            <small class="muted">Açılan kutudaki eski yazıyı sil (<code>Ctrl+A</code> → <code>Ctrl+V</code>) ve üstteki <strong>▶ Çalıştır</strong> butonuna bas. İlk seferde Google izin sorarsa <em>İzin Ver</em> de — formun Drive'da hazır!</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="gforms-alt-row">
+        <button type="button" class="btn btn-sm btn-ghost" id="gformsCopyPlainBtn">📄 Script yerine düz metin olarak kopyala</button>
+      </div>
+
+      <details class="raw-ocr-details" style="margin-top:10px;">
+        <summary>💻 Üretilen Kodu Göster (İsteğe Bağlı)</summary>
+        <textarea id="gformsCodePreview" rows="7" readonly style="font-family:monospace;font-size:0.76rem;"></textarea>
+      </details>
+    </div>
   </div>
 
   <!-- QR KOD MODALI -->

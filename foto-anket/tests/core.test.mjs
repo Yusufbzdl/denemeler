@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { parseOcrTextToSurvey } from "../js/parser.js";
+import { generateGoogleFormsAppsScript, generatePlainSurveyText } from "../js/google-forms.js";
 import {
   validateSurveyDraft,
   computeSurveyStats,
@@ -109,4 +110,34 @@ test("yardımcılar ve QR üretimi", () => {
   assert.equal(formatRemainingTime(null), "Süresiz");
   const svg = generateQrSvg("https://yusufbzdl.github.io/denemeler/foto-anket/?p=AB12CD");
   assert.match(svg, /^<svg /);
+});
+
+test("generateGoogleFormsAppsScript geçerli Apps Script kodu üretir", () => {
+  const script = generateGoogleFormsAppsScript({
+    title: 'Özel "Tırnaklı" Anket',
+    description: "Test açıklaması",
+    questions: [
+      { question_text: "Renk?", question_type: "single", options: ["Kırmızı", "Mavi"], is_required: true },
+      { question_text: "Günler?", question_type: "multiple", options: ["Pzt", "Sal"], is_required: false },
+      { question_text: "Puan?", question_type: "rating", options: [], is_required: true },
+      { question_text: "Yorum?", question_type: "text", options: [], is_required: false },
+    ],
+  });
+
+  assert.match(script, /function fotoAnketGoogleFormOlustur\(\)/);
+  assert.match(script, /FormApp\.create\(data\.title\)/);
+  assert.match(script, /addMultipleChoiceItem/);
+  assert.match(script, /addCheckboxItem/);
+  assert.match(script, /addScaleItem/);
+  assert.match(script, /addParagraphTextItem/);
+  // Üretilen kod sözdizimi olarak geçerli JS olmalı
+  assert.doesNotThrow(() => new Function(script));
+
+  const plain = generatePlainSurveyText({
+    title: "Başlık",
+    description: "",
+    questions: [{ question_text: "Soru 1?", question_type: "single", options: ["A", "B"] }],
+  });
+  assert.match(plain, /1\. Soru 1\?/);
+  assert.match(plain, /\nA\nB/);
 });

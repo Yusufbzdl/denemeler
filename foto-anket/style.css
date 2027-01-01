@@ -421,7 +421,28 @@ button, input, textarea, select { font: inherit; color: inherit; }
   position: fixed; inset: 0; z-index: 80; background: rgba(0, 0, 0, 0.58);
   backdrop-filter: blur(4px); display: grid; place-items: center; padding: 16px;
 }
-.modal-card { width: 100%; max-width: 380px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; box-shadow: var(--shadow-md); }
+.modal-card { width: 100%; max-width: 380px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; box-shadow: var(--shadow-md); max-height: 92dvh; overflow-y: auto; }
+.modal-card-wide { max-width: 480px; }
+
+.publish-actions-stack { display: flex; flex-direction: column; gap: 8px; }
+
+.gforms-steps { display: flex; flex-direction: column; gap: 10px; }
+.gforms-step {
+  display: flex; gap: 12px; align-items: flex-start; padding: 12px;
+  border-radius: 14px; border: 1.5px solid var(--border); background: var(--bg);
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+.gforms-step.is-done { border-color: var(--success); background: var(--success-soft); }
+.gforms-step-num {
+  width: 28px; height: 28px; border-radius: 50%; background: var(--accent);
+  color: #fff; font-weight: 800; font-size: 0.84rem; display: grid; place-items: center; flex-shrink: 0;
+}
+.gforms-step.is-done .gforms-step-num { background: var(--success); }
+.gforms-step-body { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.gforms-step-body strong { font-size: 0.9rem; }
+.gforms-step-body small { font-size: 0.78rem; line-height: 1.4; }
+.gforms-step-body code { background: var(--bg-soft); padding: 1px 5px; border-radius: 5px; font-size: 0.76rem; }
+.gforms-alt-row { margin-top: 10px; text-align: center; }
 .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
 .modal-header h3 { margin: 0; font-size: 1.05rem; }
 .qr-box { width: 230px; height: 230px; margin: 0 auto 12px; border-radius: 14px; overflow: hidden; border: 1px solid var(--border); background: #fff; }

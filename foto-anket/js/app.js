@@ -7,6 +7,7 @@ import { LIMITS, QUESTION_TYPES } from "./config.js";
 import { CameraController } from "./camera.js";
 import { prepareImageForOcrFromFile, prepareImageForOcrFromVideo, recognizePagesText } from "./ocr.js";
 import { parseOcrTextToSurvey } from "./parser.js";
+import { generateGoogleFormsAppsScript, generatePlainSurveyText } from "./google-forms.js";
 import { generateQrSvg } from "./qr.js";
 import {
   generateSecureToken,
@@ -66,6 +67,7 @@ const state = {
   draftAnswers: {}, // { [questionId]: { selected?: number[], text?: string, rating?: number } }
   showingResultsMode: false,
   isSubmittingResponse: false,
+  activeGformsExport: null, // { script, plain }
 };
 
 const $ = (id) => document.getElementById(id);
@@ -880,6 +882,24 @@ function openQrModal() {
   }
 }
 
+function openGoogleFormsModal({ title, description, questions }) {
+  const validationError = validateSurveyDraft({ title, description, questions });
+  if (validationError) {
+    showToast(validationError);
+    return;
+  }
+
+  const script = generateGoogleFormsAppsScript({ title, description, questions });
+  const plain = generatePlainSurveyText({ title, description, questions });
+  state.activeGformsExport = { script, plain };
+
+  $("gformsCodePreview").value = script;
+  $("gformsStep1").classList.remove("is-done");
+  $("gformsStep2").classList.remove("is-done");
+  $("gformsCopyCodeBtn").textContent = "📋 1. Kodu Kopyala";
+  $("gformsModal").classList.remove("hidden");
+}
+
 function openLightbox(url, caption = "") {
   $("lightboxImg").src = url;
   $("lightboxCaption").textContent = caption;
@@ -1043,6 +1063,13 @@ function bindEvents() {
   });
 
   $("createSurveyForm").addEventListener("submit", handlePublishSurvey);
+  $("exportGoogleFormsDraftBtn").addEventListener("click", () => {
+    openGoogleFormsModal({
+      title: $("surveyTitleInput").value.trim(),
+      description: $("surveyDescInput").value.trim(),
+      questions: state.draftQuestions,
+    });
+  });
 
   // Anket ekranı
   $("backFromSurveyBtn").addEventListener("click", () => switchView("create"));
@@ -1059,6 +1086,15 @@ function bindEvents() {
     );
   });
   $("openQrBtn").addEventListener("click", openQrModal);
+  $("exportGoogleFormsLiveBtn").addEventListener("click", () => {
+    if (!state.currentSurveyData) return;
+    const { survey, questions } = state.currentSurveyData;
+    openGoogleFormsModal({
+      title: survey.title,
+      description: survey.description,
+      questions,
+    });
+  });
   $("toggleResultsTabBtn").addEventListener("click", () => {
     state.showingResultsMode = !state.showingResultsMode;
     renderActiveSurvey();
@@ -1128,6 +1164,35 @@ function bindEvents() {
   });
 
   // Modallar
+  $("closeGformsModalBtn").addEventListener("click", () => $("gformsModal").classList.add("hidden"));
+  $("gformsModal").addEventListener("click", (e) => {
+    if (e.target === $("gformsModal")) $("gformsModal").classList.add("hidden");
+  });
+  $("gformsCopyCodeBtn").addEventListener("click", async () => {
+    if (!state.activeGformsExport) return;
+    try {
+      await navigator.clipboard.writeText(state.activeGformsExport.script);
+      $("gformsStep1").classList.add("is-done");
+      $("gformsCopyCodeBtn").textContent = "✅ Kopyalandı! Şimdi 2. Adıma Geç";
+      showToast("Google Forms kodu kopyalandı!");
+    } catch {
+      $("gformsCodePreview").select();
+      showToast("Aşağıdaki kod kutusundan Ctrl+C ile kopyalayabilirsin.");
+    }
+  });
+  $("gformsOpenScriptBtn").addEventListener("click", () => {
+    $("gformsStep2").classList.add("is-done");
+  });
+  $("gformsCopyPlainBtn").addEventListener("click", async () => {
+    if (!state.activeGformsExport) return;
+    try {
+      await navigator.clipboard.writeText(state.activeGformsExport.plain);
+      showToast("Sorular temiz metin olarak kopyalandı!");
+    } catch {
+      showToast("Kopyalanamadı.");
+    }
+  });
+
   $("closeQrModalBtn").addEventListener("click", () => $("qrModal").classList.add("hidden"));
   $("qrModal").addEventListener("click", (e) => {
     if (e.target === $("qrModal")) $("qrModal").classList.add("hidden");

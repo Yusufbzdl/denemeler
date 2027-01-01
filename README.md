@@ -27,14 +27,14 @@ Arkadaşlarınla **6 haneli oda kodu**, **şifreli özel oda** veya **⚡ Hızl�
 
 ---
 
-## 📸 FotoAnket — Fotoğraftan Canlı Anket Oluşturucu
+## 📸 FotoAnket — Fotoğraftaki Soruları Anında Ankete Çevir (OCR)
 
-Telefon veya bilgisayar kameranla art arda fotoğraf çek, saniyeler içinde paylaşılabilir ve gerçek zamanlı görsel anket oluştur!
+Kâğıt, kitap veya ekrandaki soruların fotoğrafını çek; **ücretsiz Türkçe OCR** metni otomatik okusun, soruları ve şıkları ayırsın, tek tıkla link ve QR kodla paylaş!
 
 👉 **[FotoAnket'i Aç](https://yusufbzdl.github.io/denemeler/foto-anket/)**
 
 ### Öne Çıkan Özellikler
-- **Canlı Kamera & Seri Çekim:** Arka/ön kamera vizörü, tek dokunuşla art arda çekim, galeri ve sürükle-bırak desteği, otomatik sıkıştırma ve EXIF/GPS gizlilik temizliği.
-- **4 Oylama Modu:** Tekli Seçim, Çoklu Seçim, 1–5 Yıldız Puanlama ve A vs B İkili Düello.
-- **Anında Paylaşım & Canlı Sonuçlar:** Kısa anket kodu, WhatsApp paylaşımı, çevrimdışı üretilen QR kod ve Supabase Realtime ile anlık güncellenen sonuçlar.
-- **Güvenli Yönetim & Keşfet:** Veritabanı seviyesinde tekil oy koruması, anket sahibine özel kapatma/açma/silme yetkisi, Keşfet akışı ve açık/koyu tema.
+- **Fotoğraftan Otomatik Metin Okuma (Türkçe OCR):** Canlı kamera veya galeriden 1–6 sayfa fotoğraf çek, tarayıcı içi ücretsiz Tesseract.js Türkçe OCR soruları ve şıkları otomatik çıkarsın.
+- **Akıllı Soru & Şık Ayrıştırıcı:** Numaralı sorular, yan yana veya alt alta harfli şıklar (`A)`, `B)`), madde işaretleri, 1–5 puan ve açık uçlu soruları otomatik tanır; hızlı düzenleyiciyle saniyede düzeltilebilir.
+- **Anında Paylaşım & Canlı Sonuçlar:** Kısa anket kodu, WhatsApp paylaşımı, çevrimdışı QR kod ve Supabase Realtime ile anlık güncellenen grafik sonuçlar.
+- **Güvenli Yönetim & Excel (CSV) Dışa Aktarım:** Veritabanı seviyesinde tekil yanıt koruması, anket sahibine özel kapatma/açma/silme ve sonuçları CSV olarak indirme.

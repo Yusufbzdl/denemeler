@@ -1,57 +1,76 @@
 /**
- * FotoAnket — Ana Uygulama Denetleyicisi
- * Kamera çekim stüdyosu, anket oluşturma, canlı oylama, QR paylaşım, Keşfet ve Anketlerim.
+ * FotoAnket (OCR) — Ana Uygulama Denetleyicisi
+ * Kamera/fotoğraftan Türkçe OCR ile soru çıkarma, düzenleme, paylaşma ve canlı sonuçlar.
  */
 
-import { LIMITS, POLL_MODES } from "./config.js";
+import { LIMITS, QUESTION_TYPES } from "./config.js";
 import { CameraController } from "./camera.js";
-import { captureFromVideoElement, processImageFile, formatBytes } from "./image-processor.js";
+import { prepareImageForOcrFromFile, prepareImageForOcrFromVideo, recognizePagesText } from "./ocr.js";
+import { parseOcrTextToSurvey } from "./parser.js";
 import { generateQrSvg } from "./qr.js";
 import {
   generateSecureToken,
-  getOrCreateVoterToken,
-  getMyCreatedPolls,
-  saveCreatedPoll,
-  removeCreatedPoll,
-  getCreatorTokenForPoll,
-  getMyVotedPolls,
-  saveVotedPoll,
+  getOrCreateRespondentToken,
+  getMyCreatedSurveys,
+  saveCreatedSurvey,
+  removeCreatedSurvey,
+  getCreatorTokenForSurvey,
+  getMyAnsweredSurveys,
+  saveAnsweredSurvey,
   getSavedTheme,
   saveTheme,
-  computePollStats,
-  isPollExpired,
-  formatRemainingTime,
   normalizeShortCode,
-  validatePollDraft,
+  isSurveyExpired,
+  formatRemainingTime,
+  validateSurveyDraft,
+  computeSurveyStats,
+  exportResponsesToCsv,
 } from "./state.js";
 import {
-  createPhotoPoll,
-  fetchPollByCode,
-  castPhotoVote,
-  managePhotoPoll,
-  fetchPublicPolls,
-  subscribeToPoll,
-  unsubscribeFromPoll,
+  createOcrSurvey,
+  fetchSurveyByCode,
+  submitOcrResponse,
+  manageOcrSurvey,
+  fetchPublicSurveys,
+  subscribeToSurvey,
+  unsubscribeFromSurvey,
 } from "./api.js";
 
-// --- Uygulama Durumu ---
+const SAMPLE_OCR_TEXT = `Hafta Sonu Etkinlik Anketi
+
+1. Hafta sonu hangi etkinliği yapalım?
+A) Doğa yürüyüşü
+B) Kahvaltı buluşması
+C) Sinema ve kahve
+D) Masa oyunları
+
+2. Hangi günler sizin için uygun? (Birden fazla seçebilirsiniz)
+- Cumartesi sabah
+- Cumartesi akşam
+- Pazar öğleden sonra
+
+3. Geçen etkinlikten ne kadar memnun kaldınız? (1-5 puan)
+
+4. Eklemek istediğiniz öneri veya mekan var mı?`;
+
 const state = {
-  activeView: "create", // 'create' | 'poll' | 'discover' | 'mine'
-  mineTab: "created", // 'created' | 'voted'
-  voterToken: getOrCreateVoterToken(),
-  draftPhotos: [], // [{ id, blob, mimeType, ext, previewUrl, label, size }]
-  selectedMode: "single",
+  activeView: "create",
+  mineTab: "created",
+  respondentToken: getOrCreateRespondentToken(),
+  scanPages: [], // [{ id, previewUrl, ocrDataUrl }]
+  draftQuestions: [], // [{ id, question_text, question_type, options: [], is_required }]
+  isScanning: false,
   isPublishing: false,
   isMirrored: false,
-  currentPollData: null, // { poll, options, votes, myVotes }
-  pendingSelection: new Map(), // optionId -> rating (1..5)
-  isSubmittingVote: false,
+  currentSurveyData: null, // { survey, questions, responses, myResponse }
+  draftAnswers: {}, // { [questionId]: { selected?: number[], text?: string, rating?: number } }
+  showingResultsMode: false,
+  isSubmittingResponse: false,
 };
 
 const $ = (id) => document.getElementById(id);
 const camera = new CameraController($("cameraVideo"));
 
-// --- Yardımcılar ---
 function escapeHtml(str) {
   return String(str ?? "")
     .replace(/&/g, "&amp;")
@@ -61,18 +80,16 @@ function escapeHtml(str) {
     .replace(/'/g, "&#39;");
 }
 
-function showToast(message) {
-  const container = $("toastContainer");
+function showToast(msg) {
+  const box = $("toastContainer");
   const el = document.createElement("div");
   el.className = "toast";
-  el.textContent = message;
-  container.appendChild(el);
-  setTimeout(() => {
-    el.remove();
-  }, 3000);
+  el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(() => el.remove(), 3200);
 }
 
-function buildPollUrl(shortCode) {
+function buildSurveyUrl(shortCode) {
   const url = new URL(window.location.href);
   url.search = `?p=${encodeURIComponent(shortCode)}`;
   url.hash = "";
@@ -89,15 +106,11 @@ function applyTheme(theme) {
 function switchView(viewName, { pushUrl = true, shortCode = null } = {}) {
   state.activeView = viewName;
 
-  if (viewName !== "create" && camera.isActive) {
-    stopCameraUi();
-  }
-  if (viewName !== "poll") {
-    unsubscribeFromPoll();
-  }
+  if (viewName !== "create" && camera.isActive) stopCameraUi();
+  if (viewName !== "survey") unsubscribeFromSurvey();
 
   $("viewCreate").classList.toggle("hidden", viewName !== "create");
-  $("viewPoll").classList.toggle("hidden", viewName !== "poll");
+  $("viewSurvey").classList.toggle("hidden", viewName !== "survey");
   $("viewDiscover").classList.toggle("hidden", viewName !== "discover");
   $("viewMine").classList.toggle("hidden", viewName !== "mine");
 
@@ -107,7 +120,7 @@ function switchView(viewName, { pushUrl = true, shortCode = null } = {}) {
 
   if (pushUrl) {
     const url = new URL(window.location.href);
-    if (viewName === "poll" && shortCode) {
+    if (viewName === "survey" && shortCode) {
       url.search = `?p=${encodeURIComponent(shortCode)}`;
       url.hash = "";
     } else {
@@ -117,14 +130,11 @@ function switchView(viewName, { pushUrl = true, shortCode = null } = {}) {
     window.history.pushState({}, "", url.toString());
   }
 
-  if (viewName === "discover") {
-    loadDiscoverPolls();
-  } else if (viewName === "mine") {
-    renderMineView();
-  }
+  if (viewName === "discover") loadDiscoverSurveys();
+  else if (viewName === "mine") renderMineView();
 }
 
-// --- Kamera Kontrolü ---
+// --- Kamera & Sayfa Toplama ---
 async function startCameraUi() {
   try {
     $("cameraStatusMsg").textContent = "Kamera açılıyor...";
@@ -151,10 +161,10 @@ function stopCameraUi() {
   $("toggleCameraBtn").textContent = "Kamerayı Aç";
 }
 
-async function handleShutterCapture() {
+function handleShutterCapture() {
   if (!camera.isActive) return;
-  if (state.draftPhotos.length >= LIMITS.MAX_PHOTOS) {
-    showToast(`En fazla ${LIMITS.MAX_PHOTOS} fotoğraf ekleyebilirsin.`);
+  if (state.scanPages.length >= LIMITS.MAX_SCAN_PAGES) {
+    showToast(`En fazla ${LIMITS.MAX_SCAN_PAGES} sayfa ekleyebilirsin.`);
     return;
   }
 
@@ -163,9 +173,10 @@ async function handleShutterCapture() {
   setTimeout(() => flash.classList.remove("is-flashing"), 140);
 
   try {
-    const processed = await captureFromVideoElement($("cameraVideo"), state.isMirrored);
-    addDraftPhoto(processed);
-    showToast(`Fotoğraf ${state.draftPhotos.length} çekildi`);
+    const prepared = prepareImageForOcrFromVideo($("cameraVideo"), state.isMirrored);
+    state.scanPages.push({ id: generateSecureToken(6), ...prepared });
+    renderScanPages();
+    showToast(`Sayfa ${state.scanPages.length} çekildi. "Soruları Oku" butonuna basabilirsin.`);
   } catch (err) {
     showToast(err.message || "Fotoğraf yakalanamadı.");
   }
@@ -175,72 +186,34 @@ async function handleFilesSelected(fileList) {
   const files = Array.from(fileList || []);
   if (files.length === 0) return;
 
-  const remaining = LIMITS.MAX_PHOTOS - state.draftPhotos.length;
+  const remaining = LIMITS.MAX_SCAN_PAGES - state.scanPages.length;
   if (remaining <= 0) {
-    showToast(`En fazla ${LIMITS.MAX_PHOTOS} fotoğraf ekleyebilirsin.`);
+    showToast(`En fazla ${LIMITS.MAX_SCAN_PAGES} sayfa ekleyebilirsin.`);
     return;
   }
 
-  const toProcess = files.slice(0, remaining);
   let added = 0;
-  for (const file of toProcess) {
+  for (const file of files.slice(0, remaining)) {
     try {
-      const processed = await processImageFile(file);
-      addDraftPhoto(processed);
+      const prepared = await prepareImageForOcrFromFile(file);
+      state.scanPages.push({ id: generateSecureToken(6), ...prepared });
       added++;
     } catch (err) {
-      showToast(err.message || `${file.name} işlenemedi.`);
+      showToast(err.message || `${file.name} okunamadı.`);
     }
   }
   if (added > 0) {
-    showToast(`${added} fotoğraf eklendi ve optimize edildi.`);
+    renderScanPages();
+    showToast(`${added} sayfa eklendi.`);
   }
 }
 
-function addDraftPhoto(processed) {
-  state.draftPhotos.push({
-    id: generateSecureToken(6),
-    blob: processed.blob,
-    mimeType: processed.mimeType,
-    ext: processed.ext,
-    previewUrl: processed.previewUrl,
-    size: processed.blob.size,
-    label: "",
-  });
-  renderDraftPhotos();
-}
+function renderScanPages() {
+  const count = state.scanPages.length;
+  $("pageCountHint").textContent = `En fazla ${LIMITS.MAX_SCAN_PAGES} sayfa taranabilir (${count}/${LIMITS.MAX_SCAN_PAGES})`;
 
-function removeDraftPhoto(index) {
-  const [removed] = state.draftPhotos.splice(index, 1);
-  if (removed && removed.previewUrl) {
-    URL.revokeObjectURL(removed.previewUrl);
-  }
-  renderDraftPhotos();
-}
-
-function moveDraftPhoto(index, delta) {
-  const target = index + delta;
-  if (target < 0 || target >= state.draftPhotos.length) return;
-  const temp = state.draftPhotos[index];
-  state.draftPhotos[index] = state.draftPhotos[target];
-  state.draftPhotos[target] = temp;
-  renderDraftPhotos();
-}
-
-function clearAllDraftPhotos() {
-  for (const p of state.draftPhotos) {
-    if (p.previewUrl) URL.revokeObjectURL(p.previewUrl);
-  }
-  state.draftPhotos = [];
-  renderDraftPhotos();
-}
-
-function renderDraftPhotos() {
-  const count = state.draftPhotos.length;
-  $("photoCountHint").textContent = `En az ${LIMITS.MIN_PHOTOS}, en fazla ${LIMITS.MAX_PHOTOS} fotoğraf (${count}/${LIMITS.MAX_PHOTOS})`;
-
-  const wrap = $("draftPhotosWrap");
-  const grid = $("draftPhotosGrid");
+  const wrap = $("scanPagesWrap");
+  const grid = $("scanPagesGrid");
   if (count === 0) {
     wrap.classList.add("hidden");
     grid.innerHTML = "";
@@ -249,456 +222,596 @@ function renderDraftPhotos() {
 
   wrap.classList.remove("hidden");
   grid.innerHTML = "";
-
-  state.draftPhotos.forEach((photo, idx) => {
+  state.scanPages.forEach((p, idx) => {
     const card = document.createElement("div");
-    card.className = "draft-photo-card";
+    card.className = "scan-page-card";
     card.innerHTML = `
-      <div class="draft-photo-thumb-wrap" data-zoom-idx="${idx}">
-        <img src="${photo.previewUrl}" alt="Seçenek ${idx + 1}" />
-        <span class="draft-photo-index">#${idx + 1}</span>
-        <span class="draft-photo-size">${formatBytes(photo.size)}</span>
-      </div>
-      <div class="draft-photo-controls">
-        <input
-          type="text"
-          class="draft-label-input"
-          maxlength="${LIMITS.MAX_LABEL_LENGTH}"
-          placeholder="Etiket (isteğe bağlı)"
-          value="${escapeHtml(photo.label)}"
-          data-label-idx="${idx}"
-        />
-        <div class="draft-photo-actions">
-          <button type="button" class="mini-btn" data-move-left="${idx}" ${idx === 0 ? "disabled" : ""} title="Sola taşı">◀</button>
-          <button type="button" class="mini-btn" data-move-right="${idx}" ${idx === count - 1 ? "disabled" : ""} title="Sağa taşı">▶</button>
-          <button type="button" class="mini-btn danger" data-remove-idx="${idx}" title="Sil">✕</button>
-        </div>
-      </div>
+      <img src="${p.previewUrl}" alt="Sayfa ${idx + 1}" data-zoom-page="${idx}" />
+      <span class="scan-page-num">S.${idx + 1}</span>
+      <button type="button" class="scan-page-del" data-del-page="${idx}" title="Sayfayı kaldır">✕</button>
     `;
     grid.appendChild(card);
+  });
+}
+
+// --- OCR Tarama & Otomatik Ayrıştırma ---
+async function handleRunOcr() {
+  if (state.isScanning || state.scanPages.length === 0) return;
+
+  state.isScanning = true;
+  const btn = $("runOcrBtn");
+  btn.disabled = true;
+  $("ocrProgressBox").classList.remove("hidden");
+  $("ocrProgressBar").style.width = "8%";
+  $("ocrProgressText").textContent = "Türkçe OCR motoru başlatılıyor...";
+
+  try {
+    const rawText = await recognizePagesText(state.scanPages, ({ label, percent }) => {
+      $("ocrProgressText").textContent = label;
+      $("ocrProgressBar").style.width = `${percent}%`;
+    });
+
+    if (!rawText || rawText.trim().length < 2) {
+      showToast("Fotoğrafta okunabilir metin bulunamadı. Daha net ve aydınlık bir fotoğraf deneyin.");
+      return;
+    }
+
+    $("rawOcrTextarea").value = rawText;
+    $("rawOcrDetails").classList.remove("hidden");
+    applyParsedText(rawText, { replaceExisting: state.draftQuestions.length === 0 });
+  } catch (err) {
+    showToast(err.message || "OCR taraması sırasında hata oluştu.");
+  } finally {
+    state.isScanning = false;
+    btn.disabled = false;
+    setTimeout(() => $("ocrProgressBox").classList.add("hidden"), 700);
+  }
+}
+
+function applyParsedText(rawText, { replaceExisting = true } = {}) {
+  const parsed = parseOcrTextToSurvey(rawText);
+  if (parsed.questions.length === 0) {
+    showToast("Metinden soru çıkarılamadı. Ham metni düzenleyip tekrar deneyebilirsin.");
+    return;
+  }
+
+  if (!$("surveyTitleInput").value.trim() && parsed.suggestedTitle) {
+    $("surveyTitleInput").value = parsed.suggestedTitle;
+  }
+
+  const mapped = parsed.questions.map((q) => ({
+    id: generateSecureToken(6),
+    question_text: q.question_text,
+    question_type: q.question_type,
+    options: q.question_type === "single" || q.question_type === "multiple" ? q.options : [],
+    is_required: true,
+  }));
+
+  state.draftQuestions = replaceExisting ? mapped : [...state.draftQuestions, ...mapped];
+  renderQuestionsEditor();
+  showToast(`${mapped.length} soru otomatik olarak ankete aktarıldı!`);
+}
+
+// --- Soru Düzenleyici ---
+function addBlankQuestion() {
+  if (state.draftQuestions.length >= LIMITS.MAX_QUESTIONS) {
+    showToast(`En fazla ${LIMITS.MAX_QUESTIONS} soru ekleyebilirsin.`);
+    return;
+  }
+  state.draftQuestions.push({
+    id: generateSecureToken(6),
+    question_text: "",
+    question_type: "single",
+    options: ["Seçenek 1", "Seçenek 2"],
+    is_required: true,
+  });
+  renderQuestionsEditor();
+}
+
+function renderQuestionsEditor() {
+  const list = $("questionsEditorList");
+  const count = state.draftQuestions.length;
+  $("editorQuestionCount").textContent = String(count);
+  $("questionsEmptyHint").classList.toggle("hidden", count > 0);
+  list.innerHTML = "";
+
+  const letters = "ABCDEFGHIJKL";
+
+  state.draftQuestions.forEach((q, qIdx) => {
+    const card = document.createElement("div");
+    card.className = "q-editor-card";
+    card.dataset.qIdx = String(qIdx);
+
+    const isChoice = q.question_type === "single" || q.question_type === "multiple";
+    const typeOptionsHtml = Object.values(QUESTION_TYPES)
+      .map(
+        (t) =>
+          `<option value="${t.id}" ${q.question_type === t.id ? "selected" : ""}>${t.icon} ${t.label}</option>`
+      )
+      .join("");
+
+    let optionsBlock = "";
+    if (isChoice) {
+      const rows = (q.options || [])
+        .map(
+          (opt, oIdx) => `
+            <div class="q-option-row">
+              <span class="q-option-letter">${letters[oIdx] || oIdx + 1}</span>
+              <input type="text" class="q-option-input" value="${escapeHtml(opt)}" placeholder="Seçenek ${oIdx + 1}" data-opt-q="${qIdx}" data-opt-i="${oIdx}" />
+              <button type="button" class="q-mini-btn danger" data-del-opt-q="${qIdx}" data-del-opt-i="${oIdx}" title="Şıkkı sil">✕</button>
+            </div>
+          `
+        )
+        .join("");
+
+      optionsBlock = `
+        <div class="q-options-list">${rows}</div>
+        <div>
+          <button type="button" class="btn btn-sm btn-ghost" data-add-opt-q="${qIdx}">➕ Şık Ekle</button>
+        </div>
+      `;
+    } else if (q.question_type === "rating") {
+      optionsBlock = `<div class="muted" style="font-size:0.8rem;">Katılımcılar bu soruya 1 ile 5 arası yıldız verecek.</div>`;
+    } else {
+      optionsBlock = `<div class="muted" style="font-size:0.8rem;">Katılımcılar bu soruya kendi cümleleriyle metin yanıtı yazacak.</div>`;
+    }
+
+    card.innerHTML = `
+      <div class="q-editor-top">
+        <span class="q-editor-num">Soru ${qIdx + 1}</span>
+        <div class="q-editor-tools">
+          <select class="q-type-select" data-type-q="${qIdx}" aria-label="Soru tipi">${typeOptionsHtml}</select>
+          <button type="button" class="q-mini-btn" data-move-q="${qIdx}" data-dir="-1" ${qIdx === 0 ? "disabled" : ""} title="Yukarı">▲</button>
+          <button type="button" class="q-mini-btn" data-move-q="${qIdx}" data-dir="1" ${qIdx === count - 1 ? "disabled" : ""} title="Aşağı">▼</button>
+          <button type="button" class="q-mini-btn danger" data-del-q="${qIdx}" title="Soruyu sil">🗑️</button>
+        </div>
+      </div>
+      <input type="text" class="q-text-input" value="${escapeHtml(q.question_text)}" placeholder="Soru metnini yaz..." data-text-q="${qIdx}" />
+      ${optionsBlock}
+      <div class="q-footer-row">
+        <label class="q-req-label">
+          <input type="checkbox" data-req-q="${qIdx}" ${q.is_required ? "checked" : ""} />
+          Zorunlu soru
+        </label>
+      </div>
+    `;
+
+    list.appendChild(card);
   });
 }
 
 // --- Anket Yayınlama ---
-async function handlePublishPoll(event) {
-  event.preventDefault();
+async function handlePublishSurvey(e) {
+  e.preventDefault();
   if (state.isPublishing) return;
 
-  const errorBox = $("createErrorBox");
-  errorBox.classList.add("hidden");
+  const errBox = $("createErrorBox");
+  errBox.classList.add("hidden");
 
-  const title = $("pollTitleInput").value.trim();
-  const description = $("pollDescInput").value.trim();
-  const mode = state.selectedMode;
-  const expiresInHours = Number($("pollDurationSelect").value) || 0;
-  const showResultsBeforeVote = $("showResultsBeforeToggle").checked;
-  const allowVoteChange = $("allowVoteChangeToggle").checked;
+  const title = $("surveyTitleInput").value.trim();
+  const description = $("surveyDescInput").value.trim();
+  const expiresInHours = Number($("surveyDurationSelect").value) || 0;
+  const showResultsAfterSubmit = $("showResultsAfterToggle").checked;
+  const allowResponseEdit = $("allowEditToggle").checked;
   const isPublic = $("isPublicToggle").checked;
 
-  const validationError = validatePollDraft({
+  const validationError = validateSurveyDraft({
     title,
     description,
-    mode,
-    photoCount: state.draftPhotos.length,
+    questions: state.draftQuestions,
   });
 
   if (validationError) {
-    errorBox.textContent = validationError;
-    errorBox.classList.remove("hidden");
+    errBox.textContent = validationError;
+    errBox.classList.remove("hidden");
     return;
   }
 
   state.isPublishing = true;
-  const btn = $("publishPollBtn");
+  const btn = $("publishSurveyBtn");
   btn.disabled = true;
-  $("publishProgress").classList.remove("hidden");
-  $("publishProgressBar").style.width = "10%";
-  $("publishProgressText").textContent = "Fotoğraflar hazırlanıyor...";
+  btn.textContent = "Yayınlanıyor...";
 
   try {
     const creatorToken = generateSecureToken(24);
-    const result = await createPhotoPoll({
+    const result = await createOcrSurvey({
       title,
       description,
-      mode,
-      showResultsBeforeVote,
-      allowVoteChange,
+      showResultsAfterSubmit,
+      allowResponseEdit,
       isPublic,
       expiresInHours,
       creatorToken,
-      photos: state.draftPhotos,
-      onProgress: ({ step, current, total, message }) => {
-        $("publishProgressText").textContent = message;
-        const pct = step === "save" ? 95 : Math.round((current / (total + 1)) * 90);
-        $("publishProgressBar").style.width = `${pct}%`;
-      },
+      questions: state.draftQuestions,
     });
 
-    saveCreatedPoll({
+    saveCreatedSurvey({
       id: result.id,
       short_code: result.short_code,
       title,
-      mode,
+      questionCount: state.draftQuestions.length,
       creator_token: creatorToken,
-      cover_url: result.cover_url,
     });
 
-    // Formu temizle
-    clearAllDraftPhotos();
-    $("pollTitleInput").value = "";
-    $("pollDescInput").value = "";
+    // Temizle
+    state.scanPages = [];
+    state.draftQuestions = [];
+    renderScanPages();
+    renderQuestionsEditor();
+    $("surveyTitleInput").value = "";
+    $("surveyDescInput").value = "";
+    $("rawOcrTextarea").value = "";
+    $("rawOcrDetails").classList.add("hidden");
     if (camera.isActive) stopCameraUi();
 
     showToast("Anketin yayında! Linki veya QR kodu paylaşabilirsin.");
-    await openPollByCode(result.short_code, { pushUrl: true });
+    await openSurveyByCode(result.short_code, { pushUrl: true });
   } catch (err) {
-    errorBox.textContent = err.message || "Anket yayınlanırken bir hata oluştu.";
-    errorBox.classList.remove("hidden");
+    errBox.textContent = err.message || "Anket yayınlanamadı.";
+    errBox.classList.remove("hidden");
   } finally {
     state.isPublishing = false;
     btn.disabled = false;
-    $("publishProgress").classList.add("hidden");
-    $("publishProgressBar").style.width = "0%";
+    btn.textContent = "🚀 Anketi Yayınla ve Link Al";
   }
 }
 
-// --- Anket Görüntüleme ve Canlı Oylama ---
-async function openPollByCode(rawCode, { pushUrl = true } = {}) {
+// --- Anket Görüntüleme, Yanıtlama & Canlı Sonuçlar ---
+async function openSurveyByCode(rawCode, { pushUrl = true } = {}) {
   const code = normalizeShortCode(rawCode);
   if (!code) {
-    showToast("Lütfen geçerli bir anket kodu girin.");
+    showToast("Geçerli bir anket kodu girin.");
     return;
   }
 
-  switchView("poll", { pushUrl, shortCode: code });
-  $("pollShortCodeLabel").textContent = code;
-  $("pollLoadingState").classList.remove("hidden");
-  $("pollErrorState").classList.add("hidden");
-  $("pollContent").classList.add("hidden");
+  switchView("survey", { pushUrl, shortCode: code });
+  $("surveyShortCodeLabel").textContent = code;
+  $("surveyLoadingState").classList.remove("hidden");
+  $("surveyErrorState").classList.add("hidden");
+  $("surveyContent").classList.add("hidden");
 
   try {
-    const data = await fetchPollByCode(code, state.voterToken);
+    const data = await fetchSurveyByCode(code, state.respondentToken);
     if (!data) {
-      $("pollLoadingState").classList.add("hidden");
-      $("pollErrorTitle").textContent = "Anket bulunamadı";
-      $("pollErrorDesc").textContent = `"${code}" kodlu bir anket mevcut değil veya silinmiş.`;
-      $("pollErrorState").classList.remove("hidden");
+      $("surveyLoadingState").classList.add("hidden");
+      $("surveyErrorTitle").textContent = "Anket bulunamadı";
+      $("surveyErrorDesc").textContent = `"${code}" kodlu anket mevcut değil veya silinmiş.`;
+      $("surveyErrorState").classList.remove("hidden");
       return;
     }
 
-    state.currentPollData = data;
-    syncPendingSelectionFromMyVotes(data.myVotes);
-    renderActivePoll();
+    state.currentSurveyData = data;
+    state.draftAnswers = data.myResponse ? JSON.parse(JSON.stringify(data.myResponse)) : {};
+    const closed = Boolean(data.survey.is_closed) || isSurveyExpired(data.survey);
+    const hasAnswered = Boolean(data.myResponse);
+    state.showingResultsMode = closed || (hasAnswered && !data.survey.allow_response_edit);
 
-    $("pollLoadingState").classList.add("hidden");
-    $("pollContent").classList.remove("hidden");
+    renderActiveSurvey();
+    $("surveyLoadingState").classList.add("hidden");
+    $("surveyContent").classList.remove("hidden");
 
-    subscribeToPoll(data.poll.id, () => refreshActivePollQuietly(code));
+    subscribeToSurvey(data.survey.id, () => refreshActiveSurveyQuietly(code));
   } catch (err) {
-    $("pollLoadingState").classList.add("hidden");
-    $("pollErrorTitle").textContent = "Bağlantı hatası";
-    $("pollErrorDesc").textContent = err.message || "Anket yüklenemedi.";
-    $("pollErrorState").classList.remove("hidden");
+    $("surveyLoadingState").classList.add("hidden");
+    $("surveyErrorTitle").textContent = "Bağlantı hatası";
+    $("surveyErrorDesc").textContent = err.message || "Anket yüklenemedi.";
+    $("surveyErrorState").classList.remove("hidden");
   }
 }
 
-async function refreshActivePollQuietly(code) {
-  if (state.activeView !== "poll" || !state.currentPollData) return;
+async function refreshActiveSurveyQuietly(code) {
+  if (state.activeView !== "survey" || !state.currentSurveyData) return;
   try {
-    const fresh = await fetchPollByCode(code, state.voterToken);
+    const fresh = await fetchSurveyByCode(code, state.respondentToken);
     if (!fresh) return;
-    state.currentPollData = fresh;
-    renderActivePoll();
+    state.currentSurveyData = fresh;
+    renderActiveSurvey();
   } catch {
-    // Sessizce yoksay, bir sonraki realtime/polling döngüsünde tekrar dener
+    // ignore
   }
 }
 
-function syncPendingSelectionFromMyVotes(myVotes) {
-  state.pendingSelection = new Map();
-  for (const v of myVotes || []) {
-    state.pendingSelection.set(v.option_id, Number(v.rating) || 1);
-  }
-}
-
-function renderActivePoll() {
-  const data = state.currentPollData;
+function renderActiveSurvey() {
+  const data = state.currentSurveyData;
   if (!data) return;
 
-  const { poll, options, votes, myVotes } = data;
-  const expired = isPollExpired(poll);
-  const closed = Boolean(poll.is_closed) || expired;
-  const hasVoted = (myVotes || []).length > 0;
-  const canVote = !closed && (!hasVoted || poll.allow_vote_change);
-  const showResults = closed || hasVoted || poll.show_results_before_vote;
-
-  const stats = computePollStats(poll.mode, options, votes);
-  const modeMeta = POLL_MODES[poll.mode] || POLL_MODES.single;
+  const { survey, questions, responses, myResponse } = data;
+  const expired = isSurveyExpired(survey);
+  const closed = Boolean(survey.is_closed) || expired;
+  const hasAnswered = Boolean(myResponse);
+  const ownerToken = getCreatorTokenForSurvey(survey.id);
+  const canViewResults = Boolean(ownerToken) || closed || (hasAnswered && survey.show_results_after_submit);
 
   // Rozetler
   const badges = [];
-  badges.push(`<span class="badge accent">${escapeHtml(modeMeta.label)}</span>`);
-  if (poll.is_closed) {
-    badges.push(`<span class="badge danger">🔒 Kapatıldı</span>`);
-  } else if (expired) {
-    badges.push(`<span class="badge danger">⏱️ Süresi Doldu</span>`);
-  } else {
-    badges.push(`<span class="badge success">● Oylama Açık</span>`);
-  }
-  if (hasVoted) {
-    badges.push(`<span class="badge">✅ Oy Verdin</span>`);
-  }
-  $("pollBadges").innerHTML = badges.join("");
+  if (survey.is_closed) badges.push(`<span class="badge danger">🔒 Kapatıldı</span>`);
+  else if (expired) badges.push(`<span class="badge danger">⏱️ Süresi Doldu</span>`);
+  else badges.push(`<span class="badge success">● Yanıtlara Açık</span>`);
+  if (hasAnswered) badges.push(`<span class="badge accent">✅ Yanıtladın</span>`);
+  $("surveyBadges").innerHTML = badges.join("");
 
-  $("pollTitleHeading").textContent = poll.title;
-  if (poll.description) {
-    $("pollDescText").textContent = poll.description;
-    $("pollDescText").classList.remove("hidden");
+  $("surveyTitleHeading").textContent = survey.title;
+  if (survey.description) {
+    $("surveyDescText").textContent = survey.description;
+    $("surveyDescText").classList.remove("hidden");
   } else {
-    $("pollDescText").classList.add("hidden");
+    $("surveyDescText").classList.add("hidden");
   }
 
-  $("pollVoterCount").textContent = `${stats.totalVoters} katılımcı`;
-  $("pollTimeStatus").textContent = poll.is_closed ? "Kapalı" : formatRemainingTime(poll.expires_at);
-  $("pollLiveIndicator").classList.toggle("hidden", closed);
+  $("surveyResponseCount").textContent = `${responses.length} yanıt`;
+  $("surveyQuestionCountMeta").textContent = `${questions.length} soru`;
+  $("surveyTimeStatus").textContent = survey.is_closed ? "Kapalı" : formatRemainingTime(survey.expires_at);
+  $("surveyLiveIndicator").classList.toggle("hidden", closed);
+
+  // Sonuçlar geçiş butonu
+  const toggleResBtn = $("toggleResultsTabBtn");
+  if (canViewResults && !closed) {
+    toggleResBtn.classList.remove("hidden");
+    toggleResBtn.textContent = state.showingResultsMode ? "📝 Sorulara Dön" : "📊 Sonuçları Gör";
+  } else {
+    toggleResBtn.classList.add("hidden");
+  }
 
   // Sahip yönetim çubuğu
-  const ownerToken = getCreatorTokenForPoll(poll.id);
-  const ownerBar = $("ownerControlsBar");
   if (ownerToken) {
-    ownerBar.classList.remove("hidden");
-    $("toggleClosePollBtn").textContent = poll.is_closed ? "🔓 Oylamayı Aç" : "🔒 Anketi Kapat";
+    $("ownerControlsBar").classList.remove("hidden");
+    $("toggleCloseSurveyBtn").textContent = survey.is_closed ? "🔓 Yeniden Aç" : "🔒 Kapat";
   } else {
-    ownerBar.classList.add("hidden");
+    $("ownerControlsBar").classList.add("hidden");
   }
 
-  // Talimat metni
-  let instruction = "";
-  if (closed) {
-    instruction = "Oylama sona erdi. Kesin sonuçları aşağıda görebilirsin.";
-  } else if (!canVote) {
-    instruction = "Oyun kaydedildi. Sonuçlar canlı olarak güncelleniyor.";
-  } else if (poll.mode === "rating") {
-    instruction = "Her fotoğraf için 1–5 yıldız verip alttaki butona bas.";
-  } else if (poll.mode === "multiple") {
-    instruction = "Beğendiğin bir veya daha fazla fotoğrafa dokunup oyunu gönder.";
+  const formEl = $("surveyAnswerForm");
+  const resultsEl = $("surveyResultsView");
+
+  if (state.showingResultsMode && canViewResults) {
+    formEl.classList.add("hidden");
+    resultsEl.classList.remove("hidden");
+    renderSurveyResults(questions, responses);
+  } else if (closed) {
+    formEl.classList.add("hidden");
+    resultsEl.classList.remove("hidden");
+    renderSurveyResults(questions, responses);
   } else {
-    instruction = hasVoted
-      ? "Fikrini değiştirmek istersen başka bir fotoğraf seçip güncelleyebilirsin."
-      : "Favori fotoğrafına dokun ve oyunu gönder.";
+    resultsEl.classList.add("hidden");
+    formEl.classList.remove("hidden");
+    renderSurveyAnswerForm(questions, hasAnswered, survey.allow_response_edit);
   }
-  $("voteInstructionBanner").textContent = instruction;
+}
 
-  // Seçenek kartları
-  const grid = $("pollOptionsGrid");
-  grid.classList.toggle("is-duel", poll.mode === "duel");
-  grid.innerHTML = "";
+function renderSurveyAnswerForm(questions, hasAnswered, allowEdit) {
+  const form = $("surveyAnswerForm");
+  const locked = hasAnswered && !allowEdit;
+  form.innerHTML = "";
 
-  options.forEach((opt, idx) => {
-    const optStat = stats.byOption.get(opt.id) || { voteCount: 0, avgRating: 0, percentage: 0, isLeader: false };
-    const selectedRating = state.pendingSelection.get(opt.id) || 0;
-    const isSelected = selectedRating > 0;
-    const labelText = opt.label || `Seçenek ${idx + 1}`;
-
+  questions.forEach((q, idx) => {
+    const ans = state.draftAnswers[q.id] || {};
     const card = document.createElement("div");
-    card.className = "option-card";
-    if (isSelected) card.classList.add("is-selected");
-    if (showResults && optStat.isLeader && stats.totalVoters > 0) card.classList.add("is-leader");
-    if (!canVote || poll.mode === "rating") card.classList.add("is-disabled");
-    card.dataset.optionId = opt.id;
+    card.className = "answer-card";
 
-    let starRowHtml = "";
-    if (poll.mode === "rating") {
-      const stars = [1, 2, 3, 4, 5]
+    let bodyHtml = "";
+    if (q.question_type === "single" || q.question_type === "multiple") {
+      const inputType = q.question_type === "single" ? "radio" : "checkbox";
+      const selected = Array.isArray(ans.selected) ? ans.selected : [];
+      const opts = Array.isArray(q.options) ? q.options : [];
+
+      bodyHtml = `<div class="choice-list">${opts
+        .map((opt, oIdx) => {
+          const isSel = selected.includes(oIdx);
+          return `
+            <label class="choice-item ${isSel ? "is-selected" : ""}">
+              <input type="${inputType}" name="q_${q.id}" value="${oIdx}" data-ans-q="${q.id}" data-ans-type="${q.question_type}" ${isSel ? "checked" : ""} ${locked ? "disabled" : ""} />
+              <span>${escapeHtml(opt)}</span>
+            </label>
+          `;
+        })
+        .join("")}</div>`;
+    } else if (q.question_type === "rating") {
+      const cur = Number(ans.rating) || 0;
+      bodyHtml = `<div class="star-row">${[1, 2, 3, 4, 5]
         .map(
           (n) =>
-            `<button type="button" class="star-btn ${selectedRating >= n ? "is-filled" : ""}" data-star-opt="${opt.id}" data-star-val="${n}" ${!canVote ? "disabled" : ""} aria-label="${n} yıldız">⭐</button>`
+            `<button type="button" class="star-btn ${cur >= n ? "is-filled" : ""}" data-rate-q="${q.id}" data-rate-val="${n}" ${locked ? "disabled" : ""}>⭐</button>`
         )
-        .join("");
-      starRowHtml = `<div class="star-row">${stars}</div>`;
-    }
-
-    let resultHtml = "";
-    if (showResults) {
-      const rightLabel =
-        poll.mode === "rating"
-          ? `${optStat.avgRating.toFixed(1)} / 5 (${optStat.voteCount} oy)`
-          : `%${optStat.percentage} (${optStat.voteCount} oy)`;
-      resultHtml = `
-        <div class="result-bar-wrap">
-          <div class="result-bar-labels">
-            <span>${poll.mode === "rating" ? "Ortalama" : "Oy Oranı"}</span>
-            <span>${rightLabel}</span>
-          </div>
-          <div class="result-bar-track">
-            <div class="result-bar-fill" style="width: ${optStat.percentage}%"></div>
-          </div>
-        </div>
-      `;
+        .join("")}</div>`;
+    } else {
+      bodyHtml = `<textarea class="answer-textarea" data-text-ans-q="${q.id}" placeholder="Yanıtınızı buraya yazın..." ${locked ? "disabled" : ""}>${escapeHtml(ans.text || "")}</textarea>`;
     }
 
     card.innerHTML = `
-      <div class="option-photo-wrap">
-        <img src="${escapeHtml(opt.image_url)}" alt="${escapeHtml(labelText)}" loading="lazy" />
-        ${showResults && optStat.isLeader && stats.totalVoters > 0 ? `<span class="option-leader-badge">🏆 Önde</span>` : ""}
-        <button type="button" class="option-zoom-btn" data-lightbox-url="${escapeHtml(opt.image_url)}" data-lightbox-caption="${escapeHtml(labelText)}" title="Büyüt" aria-label="Fotoğrafı büyüt">🔍</button>
-        ${isSelected && poll.mode !== "rating" ? `<span class="option-check-badge">✓</span>` : ""}
+      <div class="answer-card-head">
+        <span class="answer-card-num">${idx + 1}.</span>
+        <h3 class="answer-card-title">${escapeHtml(q.question_text)}${q.is_required ? `<span class="req-star">*</span>` : ""}</h3>
       </div>
-      <div class="option-body">
-        <div class="option-title">${escapeHtml(labelText)}</div>
-        ${starRowHtml}
-        ${resultHtml}
-      </div>
+      ${bodyHtml}
     `;
-
-    grid.appendChild(card);
+    form.appendChild(card);
   });
 
-  // Gönder butonu
-  const submitBar = $("voteSubmitBar");
-  if (canVote && state.pendingSelection.size > 0) {
-    submitBar.classList.remove("hidden");
-    $("submitVoteBtn").textContent = hasVoted ? "🔄 Oyumu Güncelle" : "✅ Oyumu Gönder";
-    $("submitVoteBtn").disabled = state.isSubmittingVote;
-  } else {
-    submitBar.classList.add("hidden");
+  if (!locked) {
+    const submitWrap = document.createElement("div");
+    submitWrap.innerHTML = `
+      <button type="submit" class="btn btn-primary btn-lg btn-block" id="submitSurveyBtn" ${state.isSubmittingResponse ? "disabled" : ""}>
+        ${hasAnswered ? "🔄 Yanıtımı Güncelle" : "✅ Yanıtımı Gönder"}
+      </button>
+    `;
+    form.appendChild(submitWrap);
   }
 }
 
-function handleOptionClick(optionId) {
-  const data = state.currentPollData;
-  if (!data) return;
-  const { poll, myVotes } = data;
-  const closed = Boolean(poll.is_closed) || isPollExpired(poll);
-  const hasVoted = (myVotes || []).length > 0;
-  if (closed || (hasVoted && !poll.allow_vote_change)) return;
-  if (poll.mode === "rating") return; // yıldız butonlarıyla yönetilir
+function renderSurveyResults(questions, responses) {
+  const wrap = $("surveyResultsView");
+  wrap.innerHTML = "";
+  const stats = computeSurveyStats(questions, responses);
 
-  if (poll.mode === "multiple") {
-    if (state.pendingSelection.has(optionId)) {
-      state.pendingSelection.delete(optionId);
+  if (responses.length === 0) {
+    wrap.innerHTML = `
+      <div class="card state-card">
+        <div class="state-emoji">📊</div>
+        <h3>Henüz yanıt gelmedi</h3>
+        <p class="muted">Anket linkini veya QR kodunu paylaştığında yanıtlar burada canlı olarak akacak.</p>
+      </div>
+    `;
+    return;
+  }
+
+  questions.forEach((q, idx) => {
+    const st = stats.byQuestion.get(q.id);
+    const card = document.createElement("div");
+    card.className = "answer-card";
+
+    let contentHtml = "";
+    if (st.type === "single" || st.type === "multiple") {
+      contentHtml = st.options
+        .map(
+          (o) => `
+            <div class="result-option-row ${o.isLeader ? "is-leader" : ""}">
+              <div class="result-bar-labels">
+                <span>${o.isLeader ? "🏆 " : ""}${escapeHtml(o.label)}</span>
+                <span>%${o.percentage} (${o.count})</span>
+              </div>
+              <div class="result-bar-track">
+                <div class="result-bar-fill" style="width: ${o.percentage}%"></div>
+              </div>
+            </div>
+          `
+        )
+        .join("");
+    } else if (st.type === "rating") {
+      const pct = Math.round((st.avgRating / 5) * 100);
+      contentHtml = `
+        <div class="result-option-row is-leader">
+          <div class="result-bar-labels">
+            <span>⭐ Ortalama Puan (${st.answeredCount} kişi)</span>
+            <span><strong>${st.avgRating.toFixed(2)} / 5</strong></span>
+          </div>
+          <div class="result-bar-track">
+            <div class="result-bar-fill" style="width: ${pct}%"></div>
+          </div>
+        </div>
+      `;
     } else {
-      state.pendingSelection.set(optionId, 1);
+      if (st.texts.length === 0) {
+        contentHtml = `<p class="muted" style="margin:0;font-size:0.85rem;">Henüz yazılı yanıt yok.</p>`;
+      } else {
+        contentHtml = `<div class="text-answers-list">${st.texts
+          .map((t) => `<div class="text-answer-bubble">${escapeHtml(t)}</div>`)
+          .join("")}</div>`;
+      }
     }
-  } else {
-    state.pendingSelection.clear();
-    state.pendingSelection.set(optionId, 1);
+
+    card.innerHTML = `
+      <div class="answer-card-head">
+        <span class="answer-card-num">${idx + 1}.</span>
+        <h3 class="answer-card-title">${escapeHtml(q.question_text)}</h3>
+      </div>
+      ${contentHtml}
+    `;
+    wrap.appendChild(card);
+  });
+}
+
+async function handleSubmitSurveyResponse(e) {
+  e.preventDefault();
+  const data = state.currentSurveyData;
+  if (!data || state.isSubmittingResponse) return;
+
+  state.isSubmittingResponse = true;
+  const btn = $("submitSurveyBtn");
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Gönderiliyor...";
   }
-  renderActivePoll();
-}
-
-function handleStarClick(optionId, starValue) {
-  const data = state.currentPollData;
-  if (!data) return;
-  const { poll, myVotes } = data;
-  const closed = Boolean(poll.is_closed) || isPollExpired(poll);
-  const hasVoted = (myVotes || []).length > 0;
-  if (closed || (hasVoted && !poll.allow_vote_change)) return;
-
-  state.pendingSelection.set(optionId, starValue);
-  renderActivePoll();
-}
-
-async function handleSubmitVote() {
-  const data = state.currentPollData;
-  if (!data || state.isSubmittingVote || state.pendingSelection.size === 0) return;
-
-  state.isSubmittingVote = true;
-  $("submitVoteBtn").disabled = true;
-  $("submitVoteBtn").textContent = "Kaydediliyor...";
 
   try {
-    const payload = Array.from(state.pendingSelection.entries()).map(([option_id, rating]) => ({
-      option_id,
-      rating,
-    }));
-
-    await castPhotoVote(data.poll.id, state.voterToken, payload);
-
-    saveVotedPoll({
-      id: data.poll.id,
-      short_code: data.poll.short_code,
-      title: data.poll.title,
-      mode: data.poll.mode,
-      cover_url: data.options[0]?.image_url || "",
+    await submitOcrResponse(data.survey.id, state.respondentToken, state.draftAnswers);
+    saveAnsweredSurvey({
+      id: data.survey.id,
+      short_code: data.survey.short_code,
+      title: data.survey.title,
+      questionCount: data.questions.length,
     });
 
-    showToast("Oyun kaydedildi!");
-    await refreshActivePollQuietly(data.poll.short_code);
+    showToast("Yanıtınız kaydedildi!");
+    if (data.survey.show_results_after_submit) {
+      state.showingResultsMode = true;
+    }
+    await refreshActiveSurveyQuietly(data.survey.short_code);
   } catch (err) {
-    showToast(err.message || "Oy gönderilemedi.");
+    showToast(err.message || "Yanıt gönderilemedi.");
   } finally {
-    state.isSubmittingVote = false;
-    renderActivePoll();
+    state.isSubmittingResponse = false;
+    renderActiveSurvey();
   }
 }
 
 async function handleOwnerManage(action) {
-  const data = state.currentPollData;
+  const data = state.currentSurveyData;
   if (!data) return;
-  const creatorToken = getCreatorTokenForPoll(data.poll.id);
-  if (!creatorToken) return;
+  const token = getCreatorTokenForSurvey(data.survey.id);
+  if (!token) return;
 
-  if (action === "delete") {
-    const ok = window.confirm("Bu anketi kalıcı olarak silmek istediğine emin misin?");
-    if (!ok) return;
+  if (action === "delete" && !window.confirm("Bu anketi ve tüm yanıtları kalıcı olarak silmek istediğine emin misin?")) {
+    return;
   }
 
   try {
-    await managePhotoPoll(data.poll.id, creatorToken, action);
+    await manageOcrSurvey(data.survey.id, token, action);
     if (action === "delete") {
-      removeCreatedPoll(data.poll.id);
+      removeCreatedSurvey(data.survey.id);
       showToast("Anket silindi.");
       switchView("mine");
     } else {
-      showToast(action === "close" ? "Anket oylamaya kapatıldı." : "Anket tekrar açıldı.");
-      await refreshActivePollQuietly(data.poll.short_code);
+      showToast(action === "close" ? "Anket kapatıldı." : "Anket yeniden açıldı.");
+      await refreshActiveSurveyQuietly(data.survey.short_code);
     }
   } catch (err) {
     showToast(err.message || "İşlem başarısız.");
   }
 }
 
+function handleExportCsv() {
+  const data = state.currentSurveyData;
+  if (!data) return;
+  const csv = exportResponsesToCsv(data.survey, data.questions, data.responses);
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `fotoanket-${data.survey.short_code}-sonuclar.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
 // --- Keşfet & Anketlerim ---
-async function loadDiscoverPolls() {
+async function loadDiscoverSurveys() {
   $("discoverLoading").classList.remove("hidden");
   $("discoverEmpty").classList.add("hidden");
   $("discoverGrid").innerHTML = "";
 
   try {
-    const list = await fetchPublicPolls(24);
+    const list = await fetchPublicSurveys(24);
     $("discoverLoading").classList.add("hidden");
-
     if (list.length === 0) {
       $("discoverEmpty").classList.remove("hidden");
       return;
     }
 
     const grid = $("discoverGrid");
-    list.forEach((poll) => {
-      const modeMeta = POLL_MODES[poll.mode] || POLL_MODES.single;
-      const thumbsHtml = poll.thumbs
-        .slice(0, 4)
-        .map((url) => `<img src="${escapeHtml(url)}" alt="" loading="lazy" />`)
-        .join("");
-      const closed = Boolean(poll.is_closed) || isPollExpired(poll);
-
+    list.forEach((s) => {
+      const closed = Boolean(s.is_closed) || isSurveyExpired(s);
       const card = document.createElement("button");
       card.type = "button";
       card.className = "discover-card";
-      card.dataset.openCode = poll.short_code;
+      card.dataset.openCode = s.short_code;
       card.innerHTML = `
-        <div class="discover-collage">${thumbsHtml}</div>
-        <div class="discover-body">
-          <div class="poll-badges">
-            <span class="badge accent">${escapeHtml(modeMeta.shortLabel)}</span>
-            <span class="badge ${closed ? "danger" : "success"}">${closed ? "Kapalı" : "Açık"}</span>
-          </div>
-          <h3>${escapeHtml(poll.title)}</h3>
-          <div class="discover-meta">
-            <span>👥 ${poll.voterCount} katılımcı</span>
-            <span>#${escapeHtml(poll.short_code)}</span>
-          </div>
+        <div class="poll-badges">
+          <span class="badge accent">${s.questionCount} soru</span>
+          <span class="badge ${closed ? "danger" : "success"}">${closed ? "Kapalı" : "Açık"}</span>
+        </div>
+        <h3>${escapeHtml(s.title)}</h3>
+        ${s.description ? `<p class="muted" style="margin:0;font-size:0.84rem;">${escapeHtml(s.description)}</p>` : ""}
+        <div class="discover-meta">
+          <span>👥 ${s.responseCount} yanıt</span>
+          <span>#${escapeHtml(s.short_code)}</span>
         </div>
       `;
       grid.appendChild(card);
@@ -713,7 +826,7 @@ function renderMineView() {
   const listEl = $("mineList");
   const emptyEl = $("mineEmpty");
   const isCreated = state.mineTab === "created";
-  const items = isCreated ? getMyCreatedPolls() : getMyVotedPolls();
+  const items = isCreated ? getMyCreatedSurveys() : getMyAnsweredSurveys();
 
   document.querySelectorAll("[data-mine-tab]").forEach((btn) => {
     btn.classList.toggle("is-active", btn.dataset.mineTab === state.mineTab);
@@ -722,37 +835,31 @@ function renderMineView() {
   if (items.length === 0) {
     listEl.innerHTML = "";
     emptyEl.classList.remove("hidden");
-    $("mineEmptyTitle").textContent = isCreated ? "Henüz anket oluşturmadın" : "Henüz bir ankete oy vermedin";
-    $("mineEmptyDesc").textContent = isCreated
-      ? "Bu cihazdan oluşturduğun anketler burada saklanır ve tek tıkla yönetebilirsin."
-      : "Oy verdiğin fotoğraf anketlerini burada hızlıca tekrar açabilirsin.";
+    $("mineEmptyTitle").textContent = isCreated ? "Henüz anket oluşturmadın" : "Henüz bir anketi yanıtlamadın";
     return;
   }
 
   emptyEl.classList.add("hidden");
   listEl.innerHTML = "";
-
   items.forEach((item) => {
-    const modeMeta = POLL_MODES[item.mode] || POLL_MODES.single;
     const card = document.createElement("div");
     card.className = "mine-card";
     card.dataset.openCode = item.short_code;
     card.innerHTML = `
-      ${item.cover_url ? `<img class="mine-thumb" src="${escapeHtml(item.cover_url)}" alt="" />` : `<div class="mine-thumb"></div>`}
-      <div class="mine-info">
-        <h3>${escapeHtml(item.title)}</h3>
-        <small>${escapeHtml(modeMeta.shortLabel)} • Kod: <strong>${escapeHtml(item.short_code)}</strong></small>
+      <h3>${escapeHtml(item.title)}</h3>
+      <div class="discover-meta">
+        <span>${item.questionCount || 0} soru</span>
+        <span>Kod: <strong>${escapeHtml(item.short_code)}</strong></span>
       </div>
-      <span>→</span>
     `;
     listEl.appendChild(card);
   });
 }
 
-// --- Paylaşım, QR ve Lightbox ---
-async function copyActivePollLink() {
-  if (!state.currentPollData) return;
-  const url = buildPollUrl(state.currentPollData.poll.short_code);
+// --- Paylaşım / QR / Lightbox ---
+async function copyActiveLink() {
+  if (!state.currentSurveyData) return;
+  const url = buildSurveyUrl(state.currentSurveyData.survey.short_code);
   try {
     await navigator.clipboard.writeText(url);
     showToast("Anket linki kopyalandı!");
@@ -762,27 +869,15 @@ async function copyActivePollLink() {
 }
 
 function openQrModal() {
-  if (!state.currentPollData) return;
-  const url = buildPollUrl(state.currentPollData.poll.short_code);
+  if (!state.currentSurveyData) return;
+  const url = buildSurveyUrl(state.currentSurveyData.survey.short_code);
   try {
-    const svg = generateQrSvg(url);
-    $("qrSvgContainer").innerHTML = svg;
+    $("qrSvgContainer").innerHTML = generateQrSvg(url);
     $("qrUrlText").textContent = url;
     $("qrModal").classList.remove("hidden");
   } catch (err) {
-    showToast(err.message || "QR kod oluşturulamadı.");
+    showToast(err.message || "QR kod üretilemedi.");
   }
-}
-
-function downloadQrSvg() {
-  const svg = $("qrSvgContainer").innerHTML;
-  if (!svg || !state.currentPollData) return;
-  const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = `fotoanket-${state.currentPollData.poll.short_code}.svg`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
 function openLightbox(url, caption = "") {
@@ -791,39 +886,23 @@ function openLightbox(url, caption = "") {
   $("lightboxModal").classList.remove("hidden");
 }
 
-function closeLightbox() {
-  $("lightboxModal").classList.add("hidden");
-  $("lightboxImg").src = "";
-}
-
-// --- Olay Dinleyicileri ---
+// --- Olay Bağlantıları ---
 function bindEvents() {
-  // Tema
   $("themeToggleBtn").addEventListener("click", () => {
     const cur = document.documentElement.getAttribute("data-theme") || "light";
     applyTheme(cur === "dark" ? "light" : "dark");
   });
 
-  // Üst gezinme
   $("brandHomeBtn").addEventListener("click", (e) => {
     e.preventDefault();
     switchView("create");
   });
-
-  document.querySelectorAll(".nav-tab").forEach((btn) => {
-    btn.addEventListener("click", () => switchView(btn.dataset.nav));
-  });
-
-  document.querySelectorAll("[data-go-create]").forEach((btn) => {
-    btn.addEventListener("click", () => switchView("create"));
-  });
+  document.querySelectorAll(".nav-tab").forEach((b) => b.addEventListener("click", () => switchView(b.dataset.nav)));
+  document.querySelectorAll("[data-go-create]").forEach((b) => b.addEventListener("click", () => switchView("create")));
 
   // Kamera
   $("startCameraHeroBtn").addEventListener("click", startCameraUi);
-  $("toggleCameraBtn").addEventListener("click", () => {
-    if (camera.isActive) stopCameraUi();
-    else startCameraUi();
-  });
+  $("toggleCameraBtn").addEventListener("click", () => (camera.isActive ? stopCameraUi() : startCameraUi()));
   $("closeCameraBtn").addEventListener("click", stopCameraUi);
   $("flipCameraBtn").addEventListener("click", async () => {
     try {
@@ -836,7 +915,6 @@ function bindEvents() {
   });
   $("shutterBtn").addEventListener("click", handleShutterCapture);
 
-  // Dosya seçiciler
   $("nativeCameraInput").addEventListener("change", (e) => {
     handleFilesSelected(e.target.files);
     e.target.value = "";
@@ -846,131 +924,207 @@ function bindEvents() {
     e.target.value = "";
   });
 
-  // Sürükle-Bırak
-  const dropzone = $("dropzoneBar");
-  ["dragenter", "dragover"].forEach((ev) => {
-    dropzone.addEventListener(ev, (e) => {
+  const dz = $("dropzoneBar");
+  ["dragenter", "dragover"].forEach((ev) =>
+    dz.addEventListener(ev, (e) => {
       e.preventDefault();
-      dropzone.classList.add("is-dragover");
-    });
-  });
-  ["dragleave", "drop"].forEach((ev) => {
-    dropzone.addEventListener(ev, (e) => {
+      dz.classList.add("is-dragover");
+    })
+  );
+  ["dragleave", "drop"].forEach((ev) =>
+    dz.addEventListener(ev, (e) => {
       e.preventDefault();
-      dropzone.classList.remove("is-dragover");
-    });
-  });
-  dropzone.addEventListener("drop", (e) => {
-    handleFilesSelected(e.dataTransfer?.files);
+      dz.classList.remove("is-dragover");
+    })
+  );
+  dz.addEventListener("drop", (e) => handleFilesSelected(e.dataTransfer?.files));
+
+  $("clearPagesBtn").addEventListener("click", () => {
+    state.scanPages = [];
+    renderScanPages();
   });
 
-  // Taslak fotoğraf etkileşimleri (event delegation)
-  $("clearPhotosBtn").addEventListener("click", clearAllDraftPhotos);
-  $("draftPhotosGrid").addEventListener("input", (e) => {
-    const idx = e.target.dataset?.labelIdx;
-    if (idx !== undefined && state.draftPhotos[Number(idx)]) {
-      state.draftPhotos[Number(idx)].label = e.target.value;
+  $("scanPagesGrid").addEventListener("click", (e) => {
+    const del = e.target.closest("[data-del-page]");
+    if (del) {
+      state.scanPages.splice(Number(del.dataset.delPage), 1);
+      renderScanPages();
+      return;
     }
-  });
-  $("draftPhotosGrid").addEventListener("click", (e) => {
-    const leftBtn = e.target.closest("[data-move-left]");
-    if (leftBtn) return moveDraftPhoto(Number(leftBtn.dataset.moveLeft), -1);
-
-    const rightBtn = e.target.closest("[data-move-right]");
-    if (rightBtn) return moveDraftPhoto(Number(rightBtn.dataset.moveRight), 1);
-
-    const rmBtn = e.target.closest("[data-remove-idx]");
-    if (rmBtn) return removeDraftPhoto(Number(rmBtn.dataset.removeIdx));
-
-    const zoom = e.target.closest("[data-zoom-idx]");
+    const zoom = e.target.closest("[data-zoom-page]");
     if (zoom) {
-      const item = state.draftPhotos[Number(zoom.dataset.zoomIdx)];
-      if (item) openLightbox(item.previewUrl, item.label || `Seçenek ${Number(zoom.dataset.zoomIdx) + 1}`);
+      const p = state.scanPages[Number(zoom.dataset.zoomPage)];
+      if (p) openLightbox(p.previewUrl, `Sayfa ${Number(zoom.dataset.zoomPage) + 1}`);
     }
   });
 
-  // Oylama modu seçimi
-  $("modeSelector").addEventListener("click", (e) => {
-    const card = e.target.closest("[data-mode]");
-    if (!card) return;
-    state.selectedMode = card.dataset.mode;
-    document.querySelectorAll(".mode-card").forEach((c) => {
-      c.classList.toggle("is-selected", c.dataset.mode === state.selectedMode);
-    });
+  $("runOcrBtn").addEventListener("click", handleRunOcr);
+  $("loadSampleBtn").addEventListener("click", () => {
+    $("rawOcrTextarea").value = SAMPLE_OCR_TEXT;
+    $("rawOcrDetails").classList.remove("hidden");
+    $("surveyTitleInput").value = "";
+    applyParsedText(SAMPLE_OCR_TEXT, { replaceExisting: true });
+  });
+  $("reparseRawBtn").addEventListener("click", () => {
+    applyParsedText($("rawOcrTextarea").value, { replaceExisting: true });
   });
 
-  // Anket yayınla
-  $("createPollForm").addEventListener("submit", handlePublishPoll);
+  // Soru Düzenleyici
+  $("addQuestionBtn").addEventListener("click", addBlankQuestion);
+  $("questionsEditorList").addEventListener("input", (e) => {
+    const tq = e.target.dataset?.textQ;
+    if (tq !== undefined && state.draftQuestions[Number(tq)]) {
+      state.draftQuestions[Number(tq)].question_text = e.target.value;
+      return;
+    }
+    const oq = e.target.dataset?.optQ;
+    const oi = e.target.dataset?.optI;
+    if (oq !== undefined && oi !== undefined && state.draftQuestions[Number(oq)]) {
+      state.draftQuestions[Number(oq)].options[Number(oi)] = e.target.value;
+    }
+  });
+
+  $("questionsEditorList").addEventListener("change", (e) => {
+    const typeQ = e.target.dataset?.typeQ;
+    if (typeQ !== undefined) {
+      const q = state.draftQuestions[Number(typeQ)];
+      if (!q) return;
+      q.question_type = e.target.value;
+      if ((q.question_type === "single" || q.question_type === "multiple") && (!q.options || q.options.length < 2)) {
+        q.options = ["Seçenek 1", "Seçenek 2"];
+      }
+      renderQuestionsEditor();
+      return;
+    }
+    const reqQ = e.target.dataset?.reqQ;
+    if (reqQ !== undefined && state.draftQuestions[Number(reqQ)]) {
+      state.draftQuestions[Number(reqQ)].is_required = e.target.checked;
+    }
+  });
+
+  $("questionsEditorList").addEventListener("click", (e) => {
+    const delQ = e.target.closest("[data-del-q]");
+    if (delQ) {
+      state.draftQuestions.splice(Number(delQ.dataset.delQ), 1);
+      renderQuestionsEditor();
+      return;
+    }
+    const moveQ = e.target.closest("[data-move-q]");
+    if (moveQ) {
+      const idx = Number(moveQ.dataset.moveQ);
+      const target = idx + Number(moveQ.dataset.dir);
+      if (target >= 0 && target < state.draftQuestions.length) {
+        const tmp = state.draftQuestions[idx];
+        state.draftQuestions[idx] = state.draftQuestions[target];
+        state.draftQuestions[target] = tmp;
+        renderQuestionsEditor();
+      }
+      return;
+    }
+    const addOpt = e.target.closest("[data-add-opt-q]");
+    if (addOpt) {
+      const q = state.draftQuestions[Number(addOpt.dataset.addOptQ)];
+      if (q && q.options.length < LIMITS.MAX_OPTIONS) {
+        q.options.push("");
+        renderQuestionsEditor();
+      }
+      return;
+    }
+    const delOpt = e.target.closest("[data-del-opt-q]");
+    if (delOpt) {
+      const q = state.draftQuestions[Number(delOpt.dataset.delOptQ)];
+      if (q && q.options.length > 2) {
+        q.options.splice(Number(delOpt.dataset.delOptI), 1);
+        renderQuestionsEditor();
+      } else {
+        showToast("Seçenekli soruda en az 2 şık olmalıdır.");
+      }
+    }
+  });
+
+  $("createSurveyForm").addEventListener("submit", handlePublishSurvey);
 
   // Anket ekranı
-  $("backFromPollBtn").addEventListener("click", () => switchView("create"));
-  $("pollErrorHomeBtn").addEventListener("click", () => switchView("create"));
-  $("copyLinkBtn").addEventListener("click", copyActivePollLink);
+  $("backFromSurveyBtn").addEventListener("click", () => switchView("create"));
+  $("surveyErrorHomeBtn").addEventListener("click", () => switchView("create"));
+  $("copyLinkBtn").addEventListener("click", copyActiveLink);
   $("whatsappShareBtn").addEventListener("click", () => {
-    if (!state.currentPollData) return;
-    const { poll } = state.currentPollData;
-    const url = buildPollUrl(poll.short_code);
-    const text = `📸 "${poll.title}" — Fotoğraf anketine oy ver:\n${url}`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+    if (!state.currentSurveyData) return;
+    const { survey } = state.currentSurveyData;
+    const url = buildSurveyUrl(survey.short_code);
+    window.open(
+      `https://wa.me/?text=${encodeURIComponent(`📋 "${survey.title}" anketine katıl:\n${url}`)}`,
+      "_blank",
+      "noopener"
+    );
   });
   $("openQrBtn").addEventListener("click", openQrModal);
-  $("toggleClosePollBtn").addEventListener("click", () => {
-    const isClosed = Boolean(state.currentPollData?.poll?.is_closed);
+  $("toggleResultsTabBtn").addEventListener("click", () => {
+    state.showingResultsMode = !state.showingResultsMode;
+    renderActiveSurvey();
+  });
+  $("exportCsvBtn").addEventListener("click", handleExportCsv);
+  $("toggleCloseSurveyBtn").addEventListener("click", () => {
+    const isClosed = Boolean(state.currentSurveyData?.survey?.is_closed);
     handleOwnerManage(isClosed ? "reopen" : "close");
   });
-  $("deletePollBtn").addEventListener("click", () => handleOwnerManage("delete"));
+  $("deleteSurveyBtn").addEventListener("click", () => handleOwnerManage("delete"));
 
-  $("pollOptionsGrid").addEventListener("click", (e) => {
-    const zoomBtn = e.target.closest("[data-lightbox-url]");
-    if (zoomBtn) {
-      e.stopPropagation();
-      openLightbox(zoomBtn.dataset.lightboxUrl, zoomBtn.dataset.lightboxCaption);
-      return;
-    }
+  // Yanıtlama etkileşimleri
+  $("surveyAnswerForm").addEventListener("change", (e) => {
+    const qId = e.target.dataset?.ansQ;
+    const type = e.target.dataset?.ansType;
+    if (!qId) return;
+    const val = Number(e.target.value);
+    if (!state.draftAnswers[qId]) state.draftAnswers[qId] = { selected: [] };
 
-    const starBtn = e.target.closest("[data-star-opt]");
-    if (starBtn) {
-      e.stopPropagation();
-      handleStarClick(starBtn.dataset.starOpt, Number(starBtn.dataset.starVal));
-      return;
+    if (type === "single") {
+      state.draftAnswers[qId].selected = [val];
+    } else {
+      const set = new Set(state.draftAnswers[qId].selected || []);
+      if (e.target.checked) set.add(val);
+      else set.delete(val);
+      state.draftAnswers[qId].selected = Array.from(set).sort((a, b) => a - b);
     }
-
-    const optCard = e.target.closest("[data-option-id]");
-    if (optCard) {
-      handleOptionClick(optCard.dataset.optionId);
-    }
+    renderActiveSurvey();
   });
 
-  $("submitVoteBtn").addEventListener("click", handleSubmitVote);
+  $("surveyAnswerForm").addEventListener("input", (e) => {
+    const qId = e.target.dataset?.textAnsQ;
+    if (!qId) return;
+    state.draftAnswers[qId] = { text: e.target.value };
+  });
 
-  // Keşfet & Kodla katıl
+  $("surveyAnswerForm").addEventListener("click", (e) => {
+    const star = e.target.closest("[data-rate-q]");
+    if (!star) return;
+    state.draftAnswers[star.dataset.rateQ] = { rating: Number(star.dataset.rateVal) };
+    renderActiveSurvey();
+  });
+
+  $("surveyAnswerForm").addEventListener("submit", handleSubmitSurveyResponse);
+
+  // Keşfet & Anketlerim
   $("joinByCodeForm").addEventListener("submit", (e) => {
     e.preventDefault();
     const code = normalizeShortCode($("joinCodeInput").value);
-    if (code.length < 4) {
-      showToast("Geçerli bir anket kodu girin.");
-      return;
-    }
+    if (code.length < 4) return showToast("Geçerli bir anket kodu girin.");
     $("joinCodeInput").value = "";
-    openPollByCode(code);
+    openSurveyByCode(code);
   });
-
   $("discoverGrid").addEventListener("click", (e) => {
     const card = e.target.closest("[data-open-code]");
-    if (card) openPollByCode(card.dataset.openCode);
+    if (card) openSurveyByCode(card.dataset.openCode);
   });
-
-  // Anketlerim
-  document.querySelectorAll("[data-mine-tab]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      state.mineTab = btn.dataset.mineTab;
+  document.querySelectorAll("[data-mine-tab]").forEach((b) =>
+    b.addEventListener("click", () => {
+      state.mineTab = b.dataset.mineTab;
       renderMineView();
-    });
-  });
-
+    })
+  );
   $("mineList").addEventListener("click", (e) => {
     const card = e.target.closest("[data-open-code]");
-    if (card) openPollByCode(card.dataset.openCode);
+    if (card) openSurveyByCode(card.dataset.openCode);
   });
 
   // Modallar
@@ -978,40 +1132,37 @@ function bindEvents() {
   $("qrModal").addEventListener("click", (e) => {
     if (e.target === $("qrModal")) $("qrModal").classList.add("hidden");
   });
-  $("qrCopyBtn").addEventListener("click", copyActivePollLink);
-  $("qrDownloadBtn").addEventListener("click", downloadQrSvg);
-
-  $("closeLightboxBtn").addEventListener("click", closeLightbox);
+  $("qrCopyBtn").addEventListener("click", copyActiveLink);
+  $("qrDownloadBtn").addEventListener("click", () => {
+    const svg = $("qrSvgContainer").innerHTML;
+    if (!svg || !state.currentSurveyData) return;
+    const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `fotoanket-${state.currentSurveyData.survey.short_code}.svg`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  $("closeLightboxBtn").addEventListener("click", () => $("lightboxModal").classList.add("hidden"));
   $("lightboxModal").addEventListener("click", (e) => {
-    if (e.target === $("lightboxModal")) closeLightbox();
-  });
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") {
-      $("qrModal").classList.add("hidden");
-      closeLightbox();
-    }
+    if (e.target === $("lightboxModal")) $("lightboxModal").classList.add("hidden");
   });
 
-  // Tarayıcı geri/ileri
-  window.addEventListener("popstate", () => routeFromLocation());
+  window.addEventListener("popstate", routeFromLocation);
 }
 
 function routeFromLocation() {
   const params = new URLSearchParams(window.location.search);
-  const pollCode = params.get("p");
-  if (pollCode) {
-    openPollByCode(pollCode, { pushUrl: false });
+  const code = params.get("p");
+  if (code) {
+    openSurveyByCode(code, { pushUrl: false });
     return;
   }
   const hash = (window.location.hash || "").replace("#", "");
-  if (hash === "discover" || hash === "mine") {
-    switchView(hash, { pushUrl: false });
-  } else {
-    switchView("create", { pushUrl: false });
-  }
+  if (hash === "discover" || hash === "mine") switchView(hash, { pushUrl: false });
+  else switchView("create", { pushUrl: false });
 }
 
-// --- Başlatma ---
 applyTheme(getSavedTheme());
 bindEvents();
 routeFromLocation();

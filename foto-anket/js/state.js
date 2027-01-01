@@ -1,11 +1,11 @@
 /**
- * FotoAnket — Yerel Durum, Kimlik Belirteçleri ve Hesaplama Yardımcıları
+ * FotoAnket (OCR) — Yerel Durum, İstatistik Motoru, Doğrulama ve CSV Dışa Aktarım
  */
 
 const STORAGE_KEYS = {
-  VOTER_TOKEN: "fotoanket_voter_token_v1",
-  MY_POLLS: "fotoanket_my_polls_v1",
-  VOTED_POLLS: "fotoanket_voted_polls_v1",
+  RESPONDENT_TOKEN: "fotoanket_ocr_resp_token_v1",
+  MY_SURVEYS: "fotoanket_ocr_my_surveys_v1",
+  ANSWERED_SURVEYS: "fotoanket_ocr_answered_v1",
   THEME: "fotoanket_theme_v1",
 };
 
@@ -15,105 +15,88 @@ export function generateSecureToken(byteLength = 24) {
     crypto.getRandomValues(bytes);
     return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
   }
-  let fallback = "";
+  let out = "";
   for (let i = 0; i < byteLength * 2; i++) {
-    fallback += Math.floor(Math.random() * 16).toString(16);
+    out += Math.floor(Math.random() * 16).toString(16);
   }
-  return fallback;
+  return out;
 }
 
-export function generateUUID() {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-  const bytes = new Uint8Array(16);
-  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
-    crypto.getRandomValues(bytes);
-  } else {
-    for (let i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256);
-  }
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
-
-function safeReadJson(key, fallback) {
+function safeRead(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
-    if (!raw) return fallback;
-    return JSON.parse(raw);
+    return raw ? JSON.parse(raw) : fallback;
   } catch {
     return fallback;
   }
 }
 
-function safeWriteJson(key, value) {
+function safeWrite(key, val) {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    localStorage.setItem(key, JSON.stringify(val));
   } catch {
-    // Private browsing or storage quota exceeded
+    // ignore
   }
 }
 
-export function getOrCreateVoterToken() {
+export function getOrCreateRespondentToken() {
   try {
-    let token = localStorage.getItem(STORAGE_KEYS.VOTER_TOKEN);
-    if (!token || token.length < 32) {
-      token = generateSecureToken(24);
-      localStorage.setItem(STORAGE_KEYS.VOTER_TOKEN, token);
+    let t = localStorage.getItem(STORAGE_KEYS.RESPONDENT_TOKEN);
+    if (!t || t.length < 32) {
+      t = generateSecureToken(24);
+      localStorage.setItem(STORAGE_KEYS.RESPONDENT_TOKEN, t);
     }
-    return token;
+    return t;
   } catch {
     return generateSecureToken(24);
   }
 }
 
-export function getMyCreatedPolls() {
-  const list = safeReadJson(STORAGE_KEYS.MY_POLLS, []);
-  return Array.isArray(list) ? list : [];
+export function getMyCreatedSurveys() {
+  const arr = safeRead(STORAGE_KEYS.MY_SURVEYS, []);
+  return Array.isArray(arr) ? arr : [];
 }
 
-export function saveCreatedPoll(entry) {
-  const list = getMyCreatedPolls().filter((item) => item.id !== entry.id);
+export function saveCreatedSurvey(entry) {
+  const list = getMyCreatedSurveys().filter((x) => x.id !== entry.id);
   list.unshift({
     id: entry.id,
     short_code: entry.short_code,
     title: entry.title,
-    mode: entry.mode,
+    questionCount: entry.questionCount || 0,
     creator_token: entry.creator_token,
-    cover_url: entry.cover_url || "",
     created_at: entry.created_at || new Date().toISOString(),
   });
-  safeWriteJson(STORAGE_KEYS.MY_POLLS, list.slice(0, 50));
+  safeWrite(STORAGE_KEYS.MY_SURVEYS, list.slice(0, 50));
 }
 
-export function removeCreatedPoll(pollId) {
-  const list = getMyCreatedPolls().filter((item) => item.id !== pollId);
-  safeWriteJson(STORAGE_KEYS.MY_POLLS, list);
+export function removeCreatedSurvey(surveyId) {
+  safeWrite(
+    STORAGE_KEYS.MY_SURVEYS,
+    getMyCreatedSurveys().filter((x) => x.id !== surveyId)
+  );
 }
 
-export function getCreatorTokenForPoll(pollId) {
-  const found = getMyCreatedPolls().find((item) => item.id === pollId);
+export function getCreatorTokenForSurvey(surveyId) {
+  const found = getMyCreatedSurveys().find((x) => x.id === surveyId);
   return found ? found.creator_token : null;
 }
 
-export function getMyVotedPolls() {
-  const list = safeReadJson(STORAGE_KEYS.VOTED_POLLS, []);
-  return Array.isArray(list) ? list : [];
+export function getMyAnsweredSurveys() {
+  const arr = safeRead(STORAGE_KEYS.ANSWERED_SURVEYS, []);
+  return Array.isArray(arr) ? arr : [];
 }
 
-export function saveVotedPoll(entry) {
-  const list = getMyVotedPolls().filter((item) => item.id !== entry.id);
+export function saveAnsweredSurvey(entry) {
+  const list = getMyAnsweredSurveys().filter((x) => x.id !== entry.id);
   list.unshift({
     id: entry.id,
     short_code: entry.short_code,
     title: entry.title,
-    mode: entry.mode,
-    cover_url: entry.cover_url || "",
-    voted_at: new Date().toISOString(),
+    questionCount: entry.questionCount || 0,
+    answered_at: new Date().toISOString(),
   });
-  safeWriteJson(STORAGE_KEYS.VOTED_POLLS, list.slice(0, 50));
+  safeWrite(STORAGE_KEYS.ANSWERED_SURVEYS, list.slice(0, 50));
 }
 
 export function getSavedTheme() {
@@ -123,7 +106,7 @@ export function getSavedTheme() {
   } catch {
     // ignore
   }
-  if (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+  if (typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches) {
     return "dark";
   }
   return "light";
@@ -137,89 +120,6 @@ export function saveTheme(theme) {
   }
 }
 
-/**
- * Pure statistics calculator for poll options and votes.
- * Works identically for single, multiple, rating, and duel modes.
- */
-export function computePollStats(mode, options, votes) {
-  const uniqueVoters = new Set();
-  const byOption = new Map();
-
-  for (const opt of options) {
-    byOption.set(opt.id, {
-      optionId: opt.id,
-      voteCount: 0,
-      ratingSum: 0,
-      avgRating: 0,
-      percentage: 0,
-      isLeader: false,
-    });
-  }
-
-  for (const vote of votes) {
-    if (vote.voter_token_hash) {
-      uniqueVoters.add(vote.voter_token_hash);
-    }
-    const stat = byOption.get(vote.option_id);
-    if (!stat) continue;
-    stat.voteCount += 1;
-    stat.ratingSum += Number(vote.rating) || 1;
-  }
-
-  const totalVotes = votes.length;
-  const totalVoters = uniqueVoters.size;
-
-  let maxScore = 0;
-  for (const stat of byOption.values()) {
-    if (mode === "rating") {
-      stat.avgRating = stat.voteCount > 0 ? Number((stat.ratingSum / stat.voteCount).toFixed(2)) : 0;
-      stat.percentage = stat.voteCount > 0 ? Math.round((stat.avgRating / 5) * 100) : 0;
-      if (stat.avgRating > maxScore) maxScore = stat.avgRating;
-    } else if (mode === "multiple") {
-      stat.percentage = totalVoters > 0 ? Math.round((stat.voteCount / totalVoters) * 100) : 0;
-      if (stat.voteCount > maxScore) maxScore = stat.voteCount;
-    } else {
-      stat.percentage = totalVotes > 0 ? Math.round((stat.voteCount / totalVotes) * 100) : 0;
-      if (stat.voteCount > maxScore) maxScore = stat.voteCount;
-    }
-  }
-
-  if (maxScore > 0) {
-    for (const stat of byOption.values()) {
-      const score = mode === "rating" ? stat.avgRating : stat.voteCount;
-      if (score === maxScore) {
-        stat.isLeader = true;
-      }
-    }
-  }
-
-  return {
-    totalVotes,
-    totalVoters,
-    byOption,
-  };
-}
-
-export function isPollExpired(poll, nowMs = Date.now()) {
-  if (!poll || !poll.expires_at) return false;
-  const expMs = new Date(poll.expires_at).getTime();
-  return Number.isFinite(expMs) && expMs <= nowMs;
-}
-
-export function formatRemainingTime(expiresAt, nowMs = Date.now()) {
-  if (!expiresAt) return "Süresiz";
-  const diffMs = new Date(expiresAt).getTime() - nowMs;
-  if (!Number.isFinite(diffMs) || diffMs <= 0) return "Süresi doldu";
-  const totalMinutes = Math.ceil(diffMs / 60000);
-  if (totalMinutes < 60) return `${totalMinutes} dk kaldı`;
-  const hours = Math.floor(totalMinutes / 60);
-  const mins = totalMinutes % 60;
-  if (hours < 24) return mins > 0 ? `${hours} sa ${mins} dk kaldı` : `${hours} saat kaldı`;
-  const days = Math.floor(hours / 24);
-  const remHours = hours % 24;
-  return remHours > 0 ? `${days} gün ${remHours} sa kaldı` : `${days} gün kaldı`;
-}
-
 export function normalizeShortCode(raw) {
   return String(raw || "")
     .toUpperCase()
@@ -227,29 +127,153 @@ export function normalizeShortCode(raw) {
     .slice(0, 8);
 }
 
-export function validatePollDraft({ title, description, mode, photoCount }) {
+export function isSurveyExpired(survey, nowMs = Date.now()) {
+  if (!survey || !survey.expires_at) return false;
+  const exp = new Date(survey.expires_at).getTime();
+  return Number.isFinite(exp) && exp <= nowMs;
+}
+
+export function formatRemainingTime(expiresAt, nowMs = Date.now()) {
+  if (!expiresAt) return "Süresiz";
+  const diff = new Date(expiresAt).getTime() - nowMs;
+  if (!Number.isFinite(diff) || diff <= 0) return "Süresi doldu";
+  const mins = Math.ceil(diff / 60000);
+  if (mins < 60) return `${mins} dk kaldı`;
+  const hrs = Math.floor(mins / 60);
+  const remM = mins % 60;
+  if (hrs < 24) return remM > 0 ? `${hrs} sa ${remM} dk kaldı` : `${hrs} saat kaldı`;
+  const days = Math.floor(hrs / 24);
+  return `${days} gün kaldı`;
+}
+
+export function validateSurveyDraft({ title, description, questions }) {
   const cleanTitle = String(title || "").trim();
   const cleanDesc = String(description || "").trim();
-  if (cleanTitle.length < 2) {
-    return "Anket sorusu en az 2 karakter olmalıdır.";
+  if (cleanTitle.length < 2) return "Anket başlığı en az 2 karakter olmalıdır.";
+  if (cleanTitle.length > 160) return "Anket başlığı en fazla 160 karakter olabilir.";
+  if (cleanDesc.length > 500) return "Açıklama en fazla 500 karakter olabilir.";
+  if (!Array.isArray(questions) || questions.length < 1) {
+    return "Anket yayınlamak için en az 1 soru olmalıdır.";
   }
-  if (cleanTitle.length > 140) {
-    return "Anket sorusu en fazla 140 karakter olabilir.";
-  }
-  if (cleanDesc.length > 400) {
-    return "Açıklama en fazla 400 karakter olabilir.";
-  }
-  if (!["single", "multiple", "rating", "duel"].includes(mode)) {
-    return "Geçersiz oylama modu seçildi.";
-  }
-  if (mode === "duel" && photoCount !== 2) {
-    return "İkili Düello modu için tam 2 fotoğraf gereklidir.";
-  }
-  if (photoCount < 2) {
-    return "Anket oluşturmak için en az 2 fotoğraf çekmeli veya eklemelisiniz.";
-  }
-  if (photoCount > 8) {
-    return "Bir ankete en fazla 8 fotoğraf eklenebilir.";
+  if (questions.length > 50) return "En fazla 50 soru eklenebilir.";
+
+  for (let i = 0; i < questions.length; i++) {
+    const q = questions[i];
+    const text = String(q.question_text || "").trim();
+    if (text.length < 2) {
+      return `Soru ${i + 1} metni en az 2 karakter olmalıdır.`;
+    }
+    if (q.question_type === "single" || q.question_type === "multiple") {
+      const opts = (q.options || []).map((o) => String(o || "").trim()).filter(Boolean);
+      if (opts.length < 2) {
+        return `Soru ${i + 1} için en az 2 seçenek gereklidir.`;
+      }
+    }
   }
   return null;
+}
+
+/**
+ * Tüm sorular için canlı özet istatistiklerini hesaplar.
+ */
+export function computeSurveyStats(questions, responses) {
+  const totalResponses = responses.length;
+  const byQuestion = new Map();
+
+  for (const q of questions) {
+    if (q.question_type === "single" || q.question_type === "multiple") {
+      const opts = Array.isArray(q.options) ? q.options : [];
+      const counts = new Array(opts.length).fill(0);
+      let answeredCount = 0;
+
+      for (const r of responses) {
+        const ans = r.answers?.[q.id];
+        const sel = Array.isArray(ans?.selected) ? ans.selected : [];
+        if (sel.length > 0) answeredCount++;
+        for (const idx of sel) {
+          const n = Number(idx);
+          if (Number.isInteger(n) && n >= 0 && n < counts.length) {
+            counts[n]++;
+          }
+        }
+      }
+
+      const maxCount = Math.max(0, ...counts);
+      byQuestion.set(q.id, {
+        type: q.question_type,
+        answeredCount,
+        options: opts.map((label, idx) => ({
+          label,
+          count: counts[idx],
+          percentage: answeredCount > 0 ? Math.round((counts[idx] / answeredCount) * 100) : 0,
+          isLeader: maxCount > 0 && counts[idx] === maxCount,
+        })),
+      });
+    } else if (q.question_type === "rating") {
+      let sum = 0;
+      let count = 0;
+      const dist = [0, 0, 0, 0, 0];
+      for (const r of responses) {
+        const val = Number(r.answers?.[q.id]?.rating) || 0;
+        if (val >= 1 && val <= 5) {
+          sum += val;
+          count++;
+          dist[val - 1]++;
+        }
+      }
+      byQuestion.set(q.id, {
+        type: "rating",
+        answeredCount: count,
+        avgRating: count > 0 ? Number((sum / count).toFixed(2)) : 0,
+        distribution: dist,
+      });
+    } else {
+      const texts = [];
+      for (const r of responses) {
+        const txt = String(r.answers?.[q.id]?.text || "").trim();
+        if (txt) texts.push(txt);
+      }
+      byQuestion.set(q.id, {
+        type: "text",
+        answeredCount: texts.length,
+        texts,
+      });
+    }
+  }
+
+  return { totalResponses, byQuestion };
+}
+
+/**
+ * Anket sonuçlarını UTF-8 BOM'lu CSV (Excel uyumlu) metnine dönüştürür.
+ */
+export function exportResponsesToCsv(survey, questions, responses) {
+  const escapeCell = (val) => {
+    const s = String(val ?? "").replace(/"/g, '""');
+    return `"${s}"`;
+  };
+
+  const headers = ["Yanıt #", "Tarih", ...questions.map((q, i) => `S${i + 1}: ${q.question_text}`)];
+  const rows = [headers.map(escapeCell).join(",")];
+
+  responses.forEach((resp, idx) => {
+    const cells = [idx + 1, resp.created_at || ""];
+    for (const q of questions) {
+      const ans = resp.answers?.[q.id];
+      if (!ans) {
+        cells.push("");
+      } else if (q.question_type === "single" || q.question_type === "multiple") {
+        const opts = Array.isArray(q.options) ? q.options : [];
+        const labels = (ans.selected || []).map((i) => opts[i] ?? "").filter(Boolean);
+        cells.push(labels.join(" | "));
+      } else if (q.question_type === "rating") {
+        cells.push(ans.rating || "");
+      } else {
+        cells.push(ans.text || "");
+      }
+    }
+    rows.push(cells.map(escapeCell).join(","));
+  });
+
+  return "\uFEFF" + rows.join("\r\n");
 }

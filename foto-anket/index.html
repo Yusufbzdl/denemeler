@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#ff5a36" />
+  <title>FotoAnket — Fotoğraf Çek, Saniyeler İçinde Anket Oluştur</title>
+  <meta name="description" content="Telefon veya bilgisayar kameranla art arda fotoğraf çek, anında paylaşılabilir ve gerçek zamanlı görsel anket oluştur." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Üst Gezinme Çubuğu -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a href="#create" class="brand" id="brandHomeBtn" aria-label="FotoAnket Ana Sayfa">
+          <span class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+              <circle cx="12" cy="13" r="4"></circle>
+            </svg>
+          </span>
+          <span class="brand-text">Foto<strong>Anket</strong></span>
+        </a>
+
+        <nav class="nav-tabs" aria-label="Ana Menü">
+          <button type="button" class="nav-tab is-active" data-nav="create">Oluştur</button>
+          <button type="button" class="nav-tab" data-nav="discover">Keşfet</button>
+          <button type="button" class="nav-tab" data-nav="mine">Anketlerim</button>
+        </nav>
+
+        <div class="topbar-actions">
+          <button type="button" class="icon-btn" id="themeToggleBtn" title="Temayı değiştir" aria-label="Temayı değiştir">
+            <span id="themeIcon">🌙</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Ana İçerik -->
+    <main class="main-content">
+      <!-- GÖRÜNÜM 1: KAMERA & ANKET OLUŞTURMA STÜDYOSU -->
+      <section id="viewCreate" class="view is-active" aria-label="Anket Oluştur">
+        <div class="hero-compact">
+          <h1>Fotoğraf çek, anında ankete çevir</h1>
+          <p>2 ile 8 arası fotoğraf çek veya galeriden seç; link ve QR kodla paylaş, oylar canlı aksın.</p>
+        </div>
+
+        <div class="studio-layout">
+          <!-- Sol / Üst: Kamera & Fotoğraf Toplama -->
+          <div class="card studio-camera-card">
+            <div class="card-head">
+              <div class="step-badge">1</div>
+              <div>
+                <h2>Fotoğrafları Çek veya Ekle</h2>
+                <p class="muted" id="photoCountHint">En az 2, en fazla 8 fotoğraf (0/8)</p>
+              </div>
+              <div class="camera-head-actions">
+                <button type="button" class="btn btn-sm btn-ghost" id="toggleCameraBtn">Kamerayı Aç</button>
+                <button type="button" class="btn btn-sm btn-ghost hidden" id="flipCameraBtn" title="Ön/Arka kamera değiştir">🔄 Çevir</button>
+              </div>
+            </div>
+
+            <!-- Canlı Kamera Vizörü -->
+            <div class="camera-stage" id="cameraStage">
+              <video id="cameraVideo" class="camera-video hidden" playsinline autoplay muted></video>
+              <div class="shutter-flash" id="shutterFlash"></div>
+
+              <div class="camera-placeholder" id="cameraPlaceholder">
+                <div class="camera-placeholder-icon">📸</div>
+                <p class="camera-placeholder-title">Canlı Kamera ile Seri Çekim</p>
+                <p class="muted" id="cameraStatusMsg">Kamerayı açarak tek dokunuşla art arda fotoğraf çekebilir veya cihazından seçebilirsin.</p>
+                <div class="placeholder-actions">
+                  <button type="button" class="btn btn-primary" id="startCameraHeroBtn">📷 Canlı Kamerayı Aç</button>
+                  <label class="btn btn-secondary" for="nativeCameraInput">📱 Cihaz Kamerası</label>
+                  <label class="btn btn-outline" for="galleryFileInput">🖼️ Galeriden Seç</label>
+                </div>
+              </div>
+
+              <!-- Canlı kamera açıkken alt kontroller -->
+              <div class="camera-overlay-bar hidden" id="cameraOverlayBar">
+                <label class="cam-pill-btn" for="galleryFileInput" title="Galeriden ekle">🖼️ Galeri</label>
+                <button type="button" class="shutter-btn" id="shutterBtn" aria-label="Fotoğraf Çek">
+                  <span class="shutter-inner"></span>
+                </button>
+                <button type="button" class="cam-pill-btn" id="closeCameraBtn" title="Kamerayı kapat">✕ Kapat</button>
+              </div>
+            </div>
+
+            <!-- Gizli dosya girdileri -->
+            <input type="file" id="nativeCameraInput" accept="image/*" capture="environment" class="sr-only" />
+            <input type="file" id="galleryFileInput" accept="image/*" multiple class="sr-only" />
+
+            <!-- Hızlı Ekleme Çubuğu (kamera kapalıyken veya ek fotoğraf için) -->
+            <div class="dropzone-bar" id="dropzoneBar">
+              <span>Fotoğrafları buraya sürükleyip bırakabilirsin</span>
+              <div class="dropzone-btns">
+                <label class="btn btn-sm btn-secondary" for="nativeCameraInput">📷 Çek</label>
+                <label class="btn btn-sm btn-outline" for="galleryFileInput">➕ Galeri</label>
+              </div>
+            </div>
+
+            <!-- Çekilen Fotoğraflar Listesi -->
+            <div id="draftPhotosWrap" class="draft-photos-wrap hidden">
+              <div class="draft-photos-header">
+                <h3>Seçilen Fotoğraflar</h3>
+                <button type="button" class="btn-link danger" id="clearPhotosBtn">Tümünü Temizle</button>
+              </div>
+              <div id="draftPhotosGrid" class="draft-photos-grid"></div>
+            </div>
+          </div>
+
+          <!-- Sağ / Alt: Anket Ayarları ve Yayınla -->
+          <div class="card studio-form-card">
+            <div class="card-head">
+              <div class="step-badge">2</div>
+              <div>
+                <h2>Anketi Özelleştir</h2>
+                <p class="muted">Sorunu yaz ve oylama türünü seç</p>
+              </div>
+            </div>
+
+            <form id="createPollForm" class="poll-form" novalidate>
+              <div class="field">
+                <label for="pollTitleInput">Anket Sorusu *</label>
+                <input
+                  type="text"
+                  id="pollTitleInput"
+                  maxlength="140"
+                  placeholder="Örn: Hangisini alayım? / Hangi kombin daha iyi?"
+                  required
+                />
+              </div>
+
+              <div class="field">
+                <label for="pollDescInput">Kısa Açıklama <span class="muted">(isteğe bağlı)</span></label>
+                <textarea
+                  id="pollDescInput"
+                  rows="2"
+                  maxlength="400"
+                  placeholder="Kararsız kaldım, oylarınıza göre karar vereceğim..."
+                ></textarea>
+              </div>
+
+              <div class="field">
+                <label>Oylama Türü</label>
+                <div class="mode-grid" id="modeSelector">
+                  <button type="button" class="mode-card is-selected" data-mode="single">
+                    <span class="mode-icon">☝️</span>
+                    <strong>Tekli Seçim</strong>
+                    <small>1 favori seçilir</small>
+                  </button>
+                  <button type="button" class="mode-card" data-mode="multiple">
+                    <span class="mode-icon">☑️</span>
+                    <strong>Çoklu Seçim</strong>
+                    <small>Birden fazla seçim</small>
+                  </button>
+                  <button type="button" class="mode-card" data-mode="rating">
+                    <span class="mode-icon">⭐</span>
+                    <strong>Yıldız Puanı</strong>
+                    <small>1–5 yıldız verilir</small>
+                  </button>
+                  <button type="button" class="mode-card" data-mode="duel">
+                    <span class="mode-icon">⚔️</span>
+                    <strong>A vs B Düello</strong>
+                    <small>Tam 2 fotoğraf</small>
+                  </button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="pollDurationSelect">Anket Süresi</label>
+                <select id="pollDurationSelect">
+                  <option value="0">Süresiz</option>
+                  <option value="1">1 Saat</option>
+                  <option value="24" selected>24 Saat</option>
+                  <option value="168">7 Gün</option>
+                </select>
+              </div>
+
+              <div class="toggles-group">
+                <label class="toggle-row">
+                  <span>
+                    <strong>Oy vermeden sonuçları göster</strong>
+                    <small class="muted">Kapalıysa sonuçlar yalnızca oy verenlere açılır</small>
+                  </span>
+                  <input type="checkbox" id="showResultsBeforeToggle" />
+                </label>
+
+                <label class="toggle-row">
+                  <span>
+                    <strong>Oy değiştirmeye izin ver</strong>
+                    <small class="muted">Katılımcılar fikir değiştirirse oyunu güncelleyebilir</small>
+                  </span>
+                  <input type="checkbox" id="allowVoteChangeToggle" checked />
+                </label>
+
+                <label class="toggle-row">
+                  <span>
+                    <strong>Keşfet'te herkese açık göster</strong>
+                    <small class="muted">Kapalıysa yalnızca link/kod sahipleri görebilir</small>
+                  </span>
+                  <input type="checkbox" id="isPublicToggle" />
+                </label>
+              </div>
+
+              <!-- Yükleme İlerleme Çubuğu -->
+              <div id="publishProgress" class="publish-progress hidden">
+                <div class="progress-text" id="publishProgressText">Hazırlanıyor...</div>
+                <div class="progress-track">
+                  <div class="progress-fill" id="publishProgressBar" style="width: 0%"></div>
+                </div>
+              </div>
+
+              <div id="createErrorBox" class="alert-box error hidden" role="alert"></div>
+
+              <button type="submit" class="btn btn-primary btn-lg btn-block" id="publishPollBtn">
+                🚀 Anketi Yayınla ve Link Al
+              </button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- GÖRÜNÜM 2: ANKET OYLAMA & CANLI SONUÇLAR -->
+      <section id="viewPoll" class="view hidden" aria-label="Anket Oylama">
+        <div class="poll-topbar-row">
+          <button type="button" class="btn btn-sm btn-ghost" id="backFromPollBtn">← Yeni Anket</button>
+          <div class="poll-code-pill">
+            Kod: <strong id="pollShortCodeLabel">------</strong>
+          </div>
+        </div>
+
+        <div id="pollLoadingState" class="card state-card hidden">
+          <div class="spinner"></div>
+          <p>Anket yükleniyor...</p>
+        </div>
+
+        <div id="pollErrorState" class="card state-card hidden">
+          <div class="state-emoji">🔍</div>
+          <h2 id="pollErrorTitle">Anket bulunamadı</h2>
+          <p class="muted" id="pollErrorDesc">Kod yanlış olabilir veya anket sahibi tarafından silinmiş olabilir.</p>
+          <button type="button" class="btn btn-primary" id="pollErrorHomeBtn">Yeni Anket Oluştur</button>
+        </div>
+
+        <div id="pollContent" class="hidden">
+          <div class="card poll-header-card">
+            <div class="poll-badges" id="pollBadges"></div>
+            <h1 id="pollTitleHeading" class="poll-title"></h1>
+            <p id="pollDescText" class="poll-desc hidden"></p>
+
+            <div class="poll-meta-bar">
+              <span id="pollVoterCount">0 katılımcı</span>
+              <span>•</span>
+              <span id="pollTimeStatus">Süresiz</span>
+              <span class="live-dot-wrap" id="pollLiveIndicator">
+                <span class="live-dot"></span> Canlı
+              </span>
+            </div>
+
+            <!-- Paylaşım Çubuğu -->
+            <div class="share-bar">
+              <button type="button" class="btn btn-sm btn-primary" id="copyLinkBtn">🔗 Linki Kopyala</button>
+              <button type="button" class="btn btn-sm btn-secondary" id="whatsappShareBtn">💬 WhatsApp</button>
+              <button type="button" class="btn btn-sm btn-outline" id="openQrBtn">📱 QR Kod</button>
+            </div>
+
+            <!-- Yalnızca Anket Sahibine Görünen Yönetim Çubuğu -->
+            <div id="ownerControlsBar" class="owner-bar hidden">
+              <span class="owner-label">👑 Bu anket sana ait</span>
+              <div class="owner-actions">
+                <button type="button" class="btn btn-sm btn-outline" id="toggleClosePollBtn">🔒 Anketi Kapat</button>
+                <button type="button" class="btn btn-sm btn-danger" id="deletePollBtn">🗑️ Sil</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Oylama Bilgilendirme Banner'ı -->
+          <div id="voteInstructionBanner" class="vote-instruction"></div>
+
+          <!-- Fotoğraf Seçenekleri Izgarası -->
+          <div id="pollOptionsGrid" class="poll-options-grid"></div>
+
+          <!-- Oy Gönderme Çubuğu -->
+          <div id="voteSubmitBar" class="vote-submit-bar hidden">
+            <button type="button" class="btn btn-primary btn-lg" id="submitVoteBtn">✅ Oyumu Gönder</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- GÖRÜNÜM 3: KEŞFET & KODLA KATIL -->
+      <section id="viewDiscover" class="view hidden" aria-label="Keşfet">
+        <div class="discover-top">
+          <div>
+            <h1>Keşfet</h1>
+            <p class="muted">Herkese açık görsel anketlere göz at veya elindeki 6 haneli kodla doğrudan katıl.</p>
+          </div>
+          <form id="joinByCodeForm" class="code-join-form">
+            <input
+              type="text"
+              id="joinCodeInput"
+              maxlength="8"
+              placeholder="Anket Kodu (Örn: A7K9M2)"
+              aria-label="Anket Kodu"
+            />
+            <button type="submit" class="btn btn-primary">Aç</button>
+          </form>
+        </div>
+
+        <div id="discoverLoading" class="card state-card hidden">
+          <div class="spinner"></div>
+          <p>Güncel anketler yükleniyor...</p>
+        </div>
+
+        <div id="discoverEmpty" class="card state-card hidden">
+          <div class="state-emoji">🌍</div>
+          <h3>Henüz herkese açık anket yok</h3>
+          <p class="muted">İlk herkese açık fotoğraf anketini sen oluşturabilirsin!</p>
+          <button type="button" class="btn btn-primary" data-go-create>Anket Oluştur</button>
+        </div>
+
+        <div id="discoverGrid" class="discover-grid"></div>
+      </section>
+
+      <!-- GÖRÜNÜM 4: ANKETLERİM -->
+      <section id="viewMine" class="view hidden" aria-label="Anketlerim">
+        <div class="mine-header">
+          <h1>Anketlerim</h1>
+          <div class="segmented-control">
+            <button type="button" class="seg-btn is-active" data-mine-tab="created">Oluşturduklarım</button>
+            <button type="button" class="seg-btn" data-mine-tab="voted">Oy Verdiklerim</button>
+          </div>
+        </div>
+
+        <div id="mineEmpty" class="card state-card hidden">
+          <div class="state-emoji">🗂️</div>
+          <h3 id="mineEmptyTitle">Henüz anket oluşturmadın</h3>
+          <p class="muted" id="mineEmptyDesc">Bu cihazdan oluşturduğun anketler burada saklanır ve tek tıkla yönetebilirsin.</p>
+          <button type="button" class="btn btn-primary" data-go-create>İlk Anketini Oluştur</button>
+        </div>
+
+        <div id="mineList" class="mine-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- QR KOD MODALI -->
+  <div id="qrModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="qrModalTitle">QR Kod ile Paylaş</h3>
+        <button type="button" class="icon-btn" id="closeQrModalBtn" aria-label="Kapat">✕</button>
+      </div>
+      <div class="qr-box" id="qrSvgContainer"></div>
+      <p class="qr-url-text" id="qrUrlText"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary" id="qrCopyBtn">🔗 Linki Kopyala</button>
+        <button type="button" class="btn btn-outline" id="qrDownloadBtn">⬇️ SVG İndir</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAM EKRAN FOTOĞRAF ÖNİZLEME (LIGHTBOX) -->
+  <div id="lightboxModal" class="lightbox-backdrop hidden" role="dialog" aria-modal="true" aria-label="Fotoğraf Önizleme">
+    <button type="button" class="lightbox-close" id="closeLightboxBtn" aria-label="Kapat">✕</button>
+    <img id="lightboxImg" src="" alt="Büyütülmüş anket fotoğrafı" />
+    <div id="lightboxCaption" class="lightbox-caption"></div>
+  </div>
+
+  <!-- TOAST BİLDİRİMİ -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

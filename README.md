@@ -24,3 +24,17 @@ Arkadaşlarınla **6 haneli oda kodu**, **şifreli özel oda** veya **⚡ Hızl�
 ## 🧠 Beni Tanı — Kişiye Özel Tanışma Testi
 
 👉 **[Beni Tanı Testini Aç](https://yusufbzdl.github.io/denemeler/)**
+
+---
+
+## 📸 FotoAnket — Fotoğraftan Canlı Anket Oluşturucu
+
+Telefon veya bilgisayar kameranla art arda fotoğraf çek, saniyeler içinde paylaşılabilir ve gerçek zamanlı görsel anket oluştur!
+
+👉 **[FotoAnket'i Aç](https://yusufbzdl.github.io/denemeler/foto-anket/)**
+
+### Öne Çıkan Özellikler
+- **Canlı Kamera & Seri Çekim:** Arka/ön kamera vizörü, tek dokunuşla art arda çekim, galeri ve sürükle-bırak desteği, otomatik sıkıştırma ve EXIF/GPS gizlilik temizliği.
+- **4 Oylama Modu:** Tekli Seçim, Çoklu Seçim, 1–5 Yıldız Puanlama ve A vs B İkili Düello.
+- **Anında Paylaşım & Canlı Sonuçlar:** Kısa anket kodu, WhatsApp paylaşımı, çevrimdışı üretilen QR kod ve Supabase Realtime ile anlık güncellenen sonuçlar.
+- **Güvenli Yönetim & Keşfet:** Veritabanı seviyesinde tekil oy koruması, anket sahibine özel kapatma/açma/silme yetkisi, Keşfet akışı ve açık/koyu tema.

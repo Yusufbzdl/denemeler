@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { parseOcrTextToSurvey } from "../js/parser.js";
+import { generateSurveyFromPdfText } from "../js/pdf-generator.js";
 import { generateGoogleFormsAppsScript, generatePlainSurveyText } from "../js/google-forms.js";
 import {
   validateSurveyDraft,
@@ -140,4 +141,61 @@ test("generateGoogleFormsAppsScript geçerli Apps Script kodu üretir", () => {
   });
   assert.match(plain, /1\. Soru 1\?/);
   assert.match(plain, /\nA\nB/);
+});
+
+test("generateSurveyFromPdfText: taslak, 20 soru ve şık sayısına göre mantıklı anket üretir", () => {
+  const samplePdfText = `Yapay Zeka ve Eğitim Raporu
+
+Giriş ve Amaç
+Yapay zeka teknolojileri eğitim süreçlerinde kişiselleştirilmiş öğrenme deneyimi sunmaktadır.
+
+Kişiselleştirilmiş Öğrenme
+Öğrencilerin hızına göre uyarlanan içerikler başarı oranını önemli ölçüde artırmaktadır.
+
+Ölçme ve Değerlendirme
+Otomatik değerlendirme sistemleri öğretmenlerin iş yükünü azaltarak geri bildirim hızını artırır.
+
+Veri Gizliliği ve Etik
+Eğitim verilerinin korunması ve algoritmik şeffaflık kurumsal güven açısından kritik öneme sahiptir.
+
+Öğretmen Eğitimi
+Dijital okuryazarlık programları öğretmenlerin teknolojiyi verimli kullanmasını destekler.
+
+Altyapı ve Erişilebilirlik
+İnternet erişimi ve donanım desteği fırsat eşitliğini sağlamak için temel gerekliliktir.`;
+
+  // 1) Konu & Görüş Anketi — 20 soru, 4 şık
+  const survey = generateSurveyFromPdfText(samplePdfText, {
+    template: "survey",
+    questionCount: 20,
+    optionCount: 4,
+    fileName: "egitim_raporu.pdf",
+  });
+  assert.equal(survey.questions.length, 20);
+  for (const q of survey.questions) {
+    assert.equal(q.options.length, 4);
+  }
+
+  // 2) Bilgi Testi (Quiz) — 10 soru, 5 şık
+  const quiz = generateSurveyFromPdfText(samplePdfText, {
+    template: "quiz",
+    questionCount: 10,
+    optionCount: 5,
+    fileName: "egitim_raporu.pdf",
+  });
+  assert.equal(quiz.questions.length, 10);
+  for (const q of quiz.questions) {
+    assert.equal(q.options.length, 5);
+  }
+
+  // 3) Karma Anket — 10 soru, 3 şık (tekli, çoklu, rating, text içerir)
+  const mixed = generateSurveyFromPdfText(samplePdfText, {
+    template: "mixed",
+    questionCount: 10,
+    optionCount: 3,
+  });
+  assert.equal(mixed.questions.length, 10);
+  const types = new Set(mixed.questions.map((q) => q.question_type));
+  assert.ok(types.has("rating"));
+  assert.ok(types.has("text"));
 });

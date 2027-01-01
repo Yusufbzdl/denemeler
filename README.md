@@ -35,6 +35,8 @@ Kâğıt, kitap veya ekrandaki soruların fotoğrafını çek; **ücretsiz Türk
 
 ### Öne Çıkan Özellikler
 - **Fotoğraftan Otomatik Metin Okuma (Türkçe OCR):** Canlı kamera veya galeriden 1–6 sayfa fotoğraf çek, tarayıcı içi ücretsiz Tesseract.js Türkçe OCR soruları ve şıkları otomatik çıkarsın.
+- **PDF'ten Taslaklı Anket & Test Üretici:** PDF yükleyip taslağı (Konu Anketi, Bilgi Testi, Karma, Hazır Soru Çıkar), soru sayısını (5–30) ve şık sayısını (2–5) seç; resim-PDF'lerde otomatik OCR devreye girer.
+- **Google Forms'a Kolay Aktarım:** Oluşan tüm soruları 3 adımlı rehberle doğrudan Google Forms'a aktar.
 - **Akıllı Soru & Şık Ayrıştırıcı:** Numaralı sorular, yan yana veya alt alta harfli şıklar (`A)`, `B)`), madde işaretleri, 1–5 puan ve açık uçlu soruları otomatik tanır; hızlı düzenleyiciyle saniyede düzeltilebilir.
 - **Anında Paylaşım & Canlı Sonuçlar:** Kısa anket kodu, WhatsApp paylaşımı, çevrimdışı QR kod ve Supabase Realtime ile anlık güncellenen grafik sonuçlar.
 - **Güvenli Yönetim & Excel (CSV) Dışa Aktarım:** Veritabanı seviyesinde tekil yanıt koruması, anket sahibine özel kapatma/açma/silme ve sonuçları CSV olarak indirme.

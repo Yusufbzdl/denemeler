@@ -7,6 +7,11 @@ import { LIMITS, QUESTION_TYPES } from "./config.js";
 import { CameraController } from "./camera.js";
 import { prepareImageForOcrFromFile, prepareImageForOcrFromVideo, recognizePagesText } from "./ocr.js";
 import { parseOcrTextToSurvey } from "./parser.js";
+import {
+  extractTextFromPdfFile,
+  generateSurveyFromPdfText,
+  generateSurveyWithGemini,
+} from "./pdf-generator.js";
 import { generateGoogleFormsAppsScript, generatePlainSurveyText } from "./google-forms.js";
 import { generateQrSvg } from "./qr.js";
 import {
@@ -68,6 +73,10 @@ const state = {
   showingResultsMode: false,
   isSubmittingResponse: false,
   activeGformsExport: null, // { script, plain }
+  activeSourceTab: "photo", // 'photo' | 'pdf'
+  selectedPdfTemplate: "survey",
+  selectedPdfFile: null,
+  isGeneratingPdf: false,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -277,6 +286,10 @@ function applyParsedText(rawText, { replaceExisting = true } = {}) {
     return;
   }
 
+  applyGeneratedSurvey(parsed, { replaceExisting });
+}
+
+function applyGeneratedSurvey(parsed, { replaceExisting = true } = {}) {
   if (!$("surveyTitleInput").value.trim() && parsed.suggestedTitle) {
     $("surveyTitleInput").value = parsed.suggestedTitle;
   }
@@ -286,12 +299,111 @@ function applyParsedText(rawText, { replaceExisting = true } = {}) {
     question_text: q.question_text,
     question_type: q.question_type,
     options: q.question_type === "single" || q.question_type === "multiple" ? q.options : [],
-    is_required: true,
+    is_required: q.is_required !== false,
   }));
 
   state.draftQuestions = replaceExisting ? mapped : [...state.draftQuestions, ...mapped];
   renderQuestionsEditor();
   showToast(`${mapped.length} soru otomatik olarak ankete aktarıldı!`);
+}
+
+// --- PDF Kaynak Sekmesi & Taslaklı Üretim ---
+function switchSourceTab(tab) {
+  state.activeSourceTab = tab;
+  if (tab !== "photo" && camera.isActive) stopCameraUi();
+  $("sourcePanelPhoto").classList.toggle("hidden", tab !== "photo");
+  $("sourcePanelPdf").classList.toggle("hidden", tab !== "pdf");
+  document.querySelectorAll("[data-source-tab]").forEach((btn) => {
+    const active = btn.dataset.sourceTab === tab;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-selected", active ? "true" : "false");
+  });
+}
+
+function handlePdfFilePicked(file) {
+  if (!file) return;
+  if (!file.name.toLowerCase().endsWith(".pdf") && file.type !== "application/pdf") {
+    showToast("Lütfen geçerli bir PDF dosyası seçin.");
+    return;
+  }
+  state.selectedPdfFile = file;
+  const sizeKb = Math.max(1, Math.round(file.size / 1024));
+  $("pdfFileStatusTitle").textContent = `✅ ${file.name}`;
+  $("pdfFileStatusSub").textContent = `${sizeKb} KB — Taslak ve sayıları seçip alttaki butona bas`;
+  $("pdfDropzone").classList.add("has-file");
+  $("generateFromPdfBtn").disabled = false;
+}
+
+async function handleGenerateFromPdf() {
+  if (state.isGeneratingPdf || !state.selectedPdfFile) return;
+
+  state.isGeneratingPdf = true;
+  const btn = $("generateFromPdfBtn");
+  btn.disabled = true;
+  $("pdfProgressBox").classList.remove("hidden");
+  $("pdfProgressBar").style.width = "10%";
+  $("pdfProgressText").textContent = "PDF açılıyor...";
+
+  const template = state.selectedPdfTemplate;
+  const questionCount = Number($("pdfQuestionCountSelect").value) || 20;
+  const optionCount = Number($("pdfOptionCountSelect").value) || 4;
+  const geminiKey = ($("geminiApiKeyInput").value || "").trim();
+
+  try {
+    const extracted = await extractTextFromPdfFile(state.selectedPdfFile, ({ label, percent }) => {
+      $("pdfProgressText").textContent = label;
+      $("pdfProgressBar").style.width = `${percent}%`;
+    });
+
+    let fullText = extracted.text;
+    if (extracted.isScanned && extracted.ocrPages.length > 0) {
+      $("pdfProgressText").textContent = "Taranmış PDF için Türkçe OCR çalıştırılıyor...";
+      fullText = await recognizePagesText(extracted.ocrPages, ({ label, percent }) => {
+        $("pdfProgressText").textContent = label;
+        $("pdfProgressBar").style.width = `${Math.min(92, Math.max(40, percent))}%`;
+      });
+    }
+
+    if (!fullText || fullText.trim().length < 20) {
+      showToast("PDF'ten yeterli metin çıkarılamadı.");
+      return;
+    }
+
+    $("pdfProgressBar").style.width = "94%";
+    let generated;
+    if (geminiKey) {
+      $("pdfProgressText").textContent = `Yapay zekâ ${questionCount} soruluk anket üretiyor...`;
+      generated = await generateSurveyWithGemini(fullText, {
+        template,
+        questionCount,
+        optionCount,
+        apiKey: geminiKey,
+      });
+    } else {
+      $("pdfProgressText").textContent = `${questionCount} soruluk anket oluşturuluyor...`;
+      generated = generateSurveyFromPdfText(fullText, {
+        template,
+        questionCount,
+        optionCount,
+        fileName: state.selectedPdfFile.name,
+      });
+    }
+
+    $("pdfProgressBar").style.width = "100%";
+    if (!generated.questions || generated.questions.length === 0) {
+      showToast("Seçilen taslakla soru üretilemedi. Farklı bir taslak deneyebilirsin.");
+      return;
+    }
+
+    $("surveyTitleInput").value = "";
+    applyGeneratedSurvey(generated, { replaceExisting: true });
+  } catch (err) {
+    showToast(err.message || "PDF işlenirken bir hata oluştu.");
+  } finally {
+    state.isGeneratingPdf = false;
+    btn.disabled = !state.selectedPdfFile;
+    setTimeout(() => $("pdfProgressBox").classList.add("hidden"), 700);
+  }
 }
 
 // --- Soru Düzenleyici ---
@@ -988,6 +1100,47 @@ function bindEvents() {
   $("reparseRawBtn").addEventListener("click", () => {
     applyParsedText($("rawOcrTextarea").value, { replaceExisting: true });
   });
+
+  // Kaynak sekmeleri (Fotoğraf / PDF)
+  document.querySelectorAll("[data-source-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => switchSourceTab(btn.dataset.sourceTab));
+  });
+
+  // PDF taslak & dosya
+  $("pdfTemplateSelector").addEventListener("click", (e) => {
+    const card = e.target.closest("[data-pdf-tpl]");
+    if (!card) return;
+    state.selectedPdfTemplate = card.dataset.pdfTpl;
+    document.querySelectorAll("[data-pdf-tpl]").forEach((c) => {
+      c.classList.toggle("is-selected", c.dataset.pdfTpl === state.selectedPdfTemplate);
+    });
+  });
+
+  $("pdfFileInput").addEventListener("change", (e) => {
+    const file = e.target.files?.[0];
+    if (file) handlePdfFilePicked(file);
+    e.target.value = "";
+  });
+
+  const pdfDz = $("pdfDropzone");
+  ["dragenter", "dragover"].forEach((ev) =>
+    pdfDz.addEventListener(ev, (e) => {
+      e.preventDefault();
+      pdfDz.classList.add("is-dragover");
+    })
+  );
+  ["dragleave", "drop"].forEach((ev) =>
+    pdfDz.addEventListener(ev, (e) => {
+      e.preventDefault();
+      pdfDz.classList.remove("is-dragover");
+    })
+  );
+  pdfDz.addEventListener("drop", (e) => {
+    const file = e.dataTransfer?.files?.[0];
+    if (file) handlePdfFilePicked(file);
+  });
+
+  $("generateFromPdfBtn").addEventListener("click", handleGenerateFromPdf);
 
   // Soru Düzenleyici
   $("addQuestionBtn").addEventListener("click", addBlankQuestion);

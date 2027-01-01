@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="./style.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -46,13 +47,20 @@
       <!-- GÖRÜNÜM 1: FOTOĞRAF TARA (OCR) & ANKET DÜZENLEYİCİ -->
       <section id="viewCreate" class="view is-active" aria-label="Fotoğraftan Anket Oluştur">
         <div class="hero-compact">
-          <h1>Soruların fotoğrafını çek, tek tek yazmadan ankete çevir</h1>
-          <p>Kâğıt, kitap veya ekrandaki soruların fotoğrafını çek; Türkçe OCR metni okusun, soruları ve şıkları otomatik ayırsın.</p>
+          <h1>Fotoğraf çek veya PDF yükle, anında ankete çevir</h1>
+          <p>Kâğıttaki soruları Türkçe OCR ile tara ya da bir PDF yükleyip taslak, soru sayısı ve şık sayısını seçerek anket üret.</p>
         </div>
 
         <div class="studio-layout">
-          <!-- SOL SÜTUN: KAMERA & OCR TARAYICI -->
+          <!-- SOL SÜTUN: FOTOĞRAF TARA (OCR) VEYA PDF'TEN ANKET ÜRET -->
           <div class="card studio-camera-card">
+            <div class="source-tabs" role="tablist" aria-label="Kaynak Seçimi">
+              <button type="button" class="source-tab is-active" data-source-tab="photo" role="tab" aria-selected="true">📷 Fotoğraf Tara (OCR)</button>
+              <button type="button" class="source-tab" data-source-tab="pdf" role="tab" aria-selected="false">📄 PDF'ten Anket Üret</button>
+            </div>
+
+            <!-- KAYNAK 1: FOTOĞRAF TARA -->
+            <div id="sourcePanelPhoto">
             <div class="card-head">
               <div class="step-badge">1</div>
               <div>
@@ -131,6 +139,98 @@
                 <button type="button" class="btn btn-sm btn-secondary" id="reparseRawBtn">🔄 Metni Tekrar Sorulara Böl</button>
               </div>
             </details>
+            </div>
+
+            <!-- KAYNAK 2: PDF'TEN TASLAKLI ANKET ÜRET -->
+            <div id="sourcePanelPdf" class="hidden">
+              <div class="card-head">
+                <div class="step-badge">1</div>
+                <div>
+                  <h2>Taslağını Seç ve PDF Yükle</h2>
+                  <p class="muted">Soru sayısı, şık sayısı ve taslağı seç; PDF'ten otomatik anket üretelim</p>
+                </div>
+              </div>
+
+              <div class="pdf-builder-stack">
+                <div class="field">
+                  <label>Anket Taslağı Seç</label>
+                  <div class="pdf-template-grid" id="pdfTemplateSelector">
+                    <button type="button" class="pdf-tpl-card is-selected" data-pdf-tpl="survey">
+                      <span class="pdf-tpl-icon">📊</span>
+                      <strong>Konu &amp; Görüş Anketi</strong>
+                      <small>Değerlendirme ve öncelik soruları</small>
+                    </button>
+                    <button type="button" class="pdf-tpl-card" data-pdf-tpl="quiz">
+                      <span class="pdf-tpl-icon">🎓</span>
+                      <strong>Bilgi Testi (Sınav)</strong>
+                      <small>PDF kavramlarından çoktan seçmeli</small>
+                    </button>
+                    <button type="button" class="pdf-tpl-card" data-pdf-tpl="mixed">
+                      <span class="pdf-tpl-icon">⚡</span>
+                      <strong>Karma Anket</strong>
+                      <small>Tekli, çoklu, yıldız ve açık uçlu</small>
+                    </button>
+                    <button type="button" class="pdf-tpl-card" data-pdf-tpl="extract">
+                      <span class="pdf-tpl-icon">📋</span>
+                      <strong>PDF'teki Soruları Çıkar</strong>
+                      <small>Hazır soru PDF'lerini doğrudan ayır</small>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="pdf-params-row">
+                  <div class="field">
+                    <label for="pdfQuestionCountSelect">Soru Sayısı</label>
+                    <select id="pdfQuestionCountSelect">
+                      <option value="5">5 Soru</option>
+                      <option value="10">10 Soru</option>
+                      <option value="15">15 Soru</option>
+                      <option value="20" selected>20 Soru</option>
+                      <option value="25">25 Soru</option>
+                      <option value="30">30 Soru</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="pdfOptionCountSelect">Şık Sayısı</label>
+                    <select id="pdfOptionCountSelect">
+                      <option value="2">2 Şık</option>
+                      <option value="3">3 Şık</option>
+                      <option value="4" selected>4 Şık</option>
+                      <option value="5">5 Şık</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- PDF Yükleme Alanı -->
+                <div class="pdf-dropzone" id="pdfDropzone">
+                  <input type="file" id="pdfFileInput" accept="application/pdf,.pdf" class="sr-only" />
+                  <div class="pdf-drop-icon">📄</div>
+                  <p class="pdf-drop-title" id="pdfFileStatusTitle">PDF Dosyanı Buraya Bırak veya Seç</p>
+                  <p class="muted" id="pdfFileStatusSub">Ders notu, rapor, makale veya hazır soru PDF'i (Resim-PDF ise otomatik OCR çalışır)</p>
+                  <label for="pdfFileInput" class="btn btn-secondary btn-sm" style="margin-top:8px;">📂 PDF Dosyası Seç</label>
+                </div>
+
+                <!-- İsteğe Bağlı Gemini AI Anahtarı -->
+                <details class="raw-ocr-details">
+                  <summary>🤖 İsteğe Bağlı: Yapay Zekâ ile Üret (Kendi Ücretsiz Gemini Anahtarınla)</summary>
+                  <p class="muted" style="font-size:0.78rem;margin:8px 0 6px;">
+                    Boş bırakırsan <strong>%100 ücretsiz yerel motor</strong> anında soru üretir. Daha derin AI soruları için kendi ücretsiz Google AI Studio anahtarını girebilirsin (yalnızca bu tarayıcıda kullanılır).
+                  </p>
+                  <input type="password" id="geminiApiKeyInput" placeholder="AIza... (isteğe bağlı)" style="width:100%;border:1px solid var(--border);background:var(--bg-elevated);border-radius:10px;padding:8px 10px;font-size:0.84rem;" />
+                </details>
+
+                <div id="pdfProgressBox" class="publish-progress hidden">
+                  <div class="progress-text" id="pdfProgressText">PDF okunuyor...</div>
+                  <div class="progress-track">
+                    <div class="progress-fill" id="pdfProgressBar" style="width: 0%"></div>
+                  </div>
+                </div>
+
+                <button type="button" class="btn btn-primary btn-lg btn-block" id="generateFromPdfBtn" disabled>
+                  ✨ PDF'ten Anketi Oluştur
+                </button>
+              </div>
+            </div>
           </div>
 
           <!-- SAĞ SÜTUN: OTOMATİK OLUŞAN ANKET DÜZENLEYİCİ -->

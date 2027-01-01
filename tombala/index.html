@@ -140,7 +140,7 @@
               ▶ Odaya Katıl
             </button>
             <button id="btnQuickPlay" class="btn btn-secondary btn-full" type="button">
-              ⚡ Hızlı Oyun (Açık Odaya Katıl)
+              ⚡ Hızlı Eşleş (8 Kişilik Lobi)
             </button>
           </div>
         </div>
@@ -369,42 +369,39 @@
           </section>
         </div>
 
-        <!-- SAĞ SÜTUN (OYUNCULAR | SOHBET Sekmeli + Durumun İlerleme Kartı) -->
+        <!-- SAĞ SÜTUN (Sağ Üst: İsimler, Sağ Alt: Mesajlaşma) -->
         <aside class="side-col">
           <section class="panel">
-            <div class="side-tabs" role="tablist">
-              <button id="sideTabPlayers" class="side-tab-btn active" type="button" role="tab" aria-selected="true">
-                👥 Oyuncular <span id="playerCountChip" class="pill" style="padding:1px 6px;">0</span>
-              </button>
-              <button id="sideTabChat" class="side-tab-btn" type="button" role="tab" aria-selected="false">
-                💬 Sohbet <span id="sideChatBadge" class="unread-badge hidden">0</span>
-              </button>
+            <div class="section-title" style="margin-bottom:6px;">
+              <span>👥 Oyuncular</span>
+              <span id="playerCountChip" class="pill">0 kişi</span>
             </div>
             <div id="playerList" class="player-list"></div>
           </section>
 
-          <!-- SAĞ ALT: DURUMUN (Fotoğraftaki 1. Çinko / 2. Çinko / Tombala İlerleme Barları) -->
-          <section id="progressCard" class="panel progress-card">
-            <div class="section-title" style="margin-bottom: 10px;">
-              <span>🏆 Durumun</span>
+          <!-- SAĞ ALT: CANLI ODA MESAJLAŞMASI (Fotoğraftaki gibi doğrudan görünür!) -->
+          <section class="panel inline-chat-panel">
+            <div class="section-title" style="margin-bottom:6px;">
+              <span>💬 Sohbet</span>
+              <button id="btnExpandChat" class="mini-link-btn" type="button">Büyüt</button>
             </div>
-
-            <div class="prog-row">
-              <span class="prog-label">1. Çinko</span>
-              <span id="progIconC1" class="prog-dot">○</span>
-              <div class="prog-track"><div id="progBarC1" class="prog-fill green" style="width:0%"></div></div>
+            <div id="inlineChatMessages" class="chat-messages inline-chat-messages"></div>
+            <div class="quick-reactions inline-reactions" aria-label="Hızlı tepkiler">
+              <button class="react-chip" type="button" data-msg="👏">👏</button>
+              <button class="react-chip" type="button" data-msg="😂">😂</button>
+              <button class="react-chip" type="button" data-msg="🔥 Hadi!">Hadi!</button>
+              <button class="react-chip" type="button" data-msg="😱 Az kaldı!">Az kaldı</button>
             </div>
-
-            <div class="prog-row">
-              <span class="prog-label">2. Çinko</span>
-              <span id="progIconC2" class="prog-dot">○</span>
-              <div class="prog-track"><div id="progBarC2" class="prog-fill violet" style="width:0%"></div></div>
-            </div>
-
-            <div class="prog-row">
-              <span class="prog-label">Tombala</span>
-              <span id="progIconTom" class="prog-dot">○</span>
-              <div class="prog-track"><div id="progBarTom" class="prog-fill gold" style="width:0%"></div></div>
+            <div class="chat-input-row" style="margin-top:5px;">
+              <input
+                id="inputInlineChat"
+                class="input chat-input"
+                type="text"
+                maxlength="200"
+                placeholder="Mesaj yaz..."
+                autocomplete="off"
+              />
+              <button id="btnSendInlineChat" class="btn btn-gold btn-sm" type="button">Gönder</button>
             </div>
           </section>
         </aside>
@@ -470,6 +467,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
   <script src="./js/card-engine.js"></script>
+  <script src="./js/profanity.js"></script>
   <script src="./js/audio.js"></script>
   <script src="./js/realtime.js"></script>
   <script src="./js/app.js"></script>

@@ -6,6 +6,7 @@
 
 const assert = require("assert");
 const Engine = require("../js/card-engine.js");
+const Profanity = require("../js/profanity.js");
 
 let passed = 0;
 let failed = 0;
@@ -126,6 +127,16 @@ test("6 haneli oda kodu üretici formatı", () => {
   for (let i = 0; i < 50; i++) {
     assert.match(Engine.generateRoomCode(), /^\d{6}$/);
   }
+});
+
+test("Türkçe argo/küfür filtresi isim ve mesajlarda argo ve kaçışları engeller", () => {
+  assert.strictEqual(Profanity.containsProfanity("amk"), true);
+  assert.strictEqual(Profanity.containsProfanity("s.i.k.t.i.r"), true);
+  assert.strictEqual(Profanity.containsProfanity("o r o s p u"), true);
+  assert.strictEqual(Profanity.containsProfanity("s4lak"), true);
+  assert.strictEqual(Profanity.containsProfanity("Yusuf"), false);
+  assert.strictEqual(Profanity.containsProfanity("Selam herkese bol şans!"), false);
+  assert.strictEqual(Profanity.containsProfanity("Malzeme hazır, başlıyoruz"), false);
 });
 
 console.log(`\nSonuç: ${passed} başarılı, ${failed} başarısız.\n`);

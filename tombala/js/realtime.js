@@ -102,16 +102,17 @@
       .eq("is_public", true)
       .is("room_password", null)
       .gte("updated_at", cutoff)
-      .order("updated_at", { ascending: false })
-      .limit(5);
+      .order("created_at", { ascending: true })
+      .limit(12);
     if (error) throw error;
     if (!data || data.length === 0) return null;
 
-    // En az 1 oyuncusu olan ve dolmamış ilk aktif odayı döndür
+    // 8 kişilik Hızlı Eşleş lobilerini önceliklendir; 8 kişi dolmamış ilk aktif odaya al
     for (const room of data) {
       const players = await fetchPlayers(room.code);
-      const maxP = Number(room.settings?.maxPlayers || 0);
-      if (players.length > 0 && (maxP <= 0 || players.length < maxP)) {
+      const maxP = Number(room.settings?.maxPlayers || 8);
+      const cap = maxP > 0 ? Math.min(maxP, 8) : 8;
+      if (players.length > 0 && players.length < cap) {
         return room;
       }
     }
@@ -122,6 +123,7 @@
     const sb = getClient();
     const name = sanitizeName(playerName);
     if (!name) throw new Error("Lütfen bir oyuncu adı girin.");
+    if (root.TombalaProfanity) root.TombalaProfanity.assertCleanName(name);
 
     const hostId = generateUuid();
     const cleanPass = sanitizePassword(roomPassword);
@@ -246,6 +248,7 @@
 
     const name = sanitizeName(playerName);
     if (!name) throw new Error("Lütfen bir oyuncu adı girin.");
+    if (root.TombalaProfanity) root.TombalaProfanity.assertCleanName(name);
 
     const existingPlayers = await fetchPlayers(code);
     const maxPlayers = Number(room.settings?.maxPlayers || 0);
@@ -635,6 +638,7 @@
     const code = normalizeCode(roomCode);
     const clean = String(body || "").trim().slice(0, 200);
     if (!clean) return null;
+    if (root.TombalaProfanity) root.TombalaProfanity.assertCleanMessage(clean);
     const sb = getClient();
     const { data, error } = await sb
       .from("tombala_messages")
@@ -653,9 +657,11 @@
 
   async function fetchLobbyMessages() {
     const sb = getClient();
+    const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
     const { data, error } = await sb
       .from("tombala_lobby_messages")
       .select("*")
+      .gte("created_at", oneHourAgo)
       .order("created_at", { ascending: false })
       .limit(50);
     if (error) throw error;
@@ -665,8 +671,10 @@
   async function sendLobbyMessage({ playerName, avatarColor, body }) {
     const name = sanitizeName(playerName);
     if (!name) throw new Error("Mesaj göndermek için önce oyuncu adını gir.");
+    if (root.TombalaProfanity) root.TombalaProfanity.assertCleanName(name);
     const clean = String(body || "").trim().slice(0, 200);
     if (!clean) return null;
+    if (root.TombalaProfanity) root.TombalaProfanity.assertCleanMessage(clean);
     const sb = getClient();
     const { data, error } = await sb
       .from("tombala_lobby_messages")

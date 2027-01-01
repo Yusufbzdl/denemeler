@@ -36,7 +36,9 @@
     rotateHintDismissed: false,
     summaryShownForRound: null,
     forceLandscape: false,
+    nativeLandscape: false,
     userDisabledLandscape: false,
+    celebrationTimer: null,
     lastBoardRenderKey: "",
     lastCardRenderKey: "",
   };
@@ -129,9 +131,10 @@
     btnClaimTombala: document.getElementById("btnClaimTombala"),
     playerCountChip: document.getElementById("playerCountChip"),
     playerList: document.getElementById("playerList"),
-    sideTabPlayers: document.getElementById("sideTabPlayers"),
-    sideTabChat: document.getElementById("sideTabChat"),
-    sideChatBadge: document.getElementById("sideChatBadge"),
+    btnExpandChat: document.getElementById("btnExpandChat"),
+    inlineChatMessages: document.getElementById("inlineChatMessages"),
+    inputInlineChat: document.getElementById("inputInlineChat"),
+    btnSendInlineChat: document.getElementById("btnSendInlineChat"),
     btnOpenRoomChat: document.getElementById("btnOpenRoomChat"),
     chatModal: document.getElementById("chatModal"),
     btnCloseChatModal: document.getElementById("btnCloseChatModal"),
@@ -141,13 +144,6 @@
     btnSendChat: document.getElementById("btnSendChat"),
     btnToggleBoard: document.getElementById("btnToggleBoard"),
     boardGrid: document.getElementById("boardGrid"),
-    progressCard: document.getElementById("progressCard"),
-    progIconC1: document.getElementById("progIconC1"),
-    progBarC1: document.getElementById("progBarC1"),
-    progIconC2: document.getElementById("progIconC2"),
-    progBarC2: document.getElementById("progBarC2"),
-    progIconTom: document.getElementById("progIconTom"),
-    progBarTom: document.getElementById("progBarTom"),
     summaryModal: document.getElementById("summaryModal"),
     summaryWinnerHero: document.getElementById("summaryWinnerHero"),
     summaryWinners: document.getElementById("summaryWinners"),
@@ -269,10 +265,11 @@
 
   function syncLandscapeButton() {
     const inGame = Boolean(state.room && state.room.status !== "lobby");
-    const canToggle = inGame && (state.forceLandscape || isPortraitMobile());
+    const isAnyLandscape = state.forceLandscape || state.nativeLandscape;
+    const canToggle = inGame && (isAnyLandscape || isPortraitMobile());
     els.btnLandscape.classList.toggle("hidden", !canToggle);
-    els.btnLandscape.textContent = state.forceLandscape ? "↕ Dikey" : "🔄 Yatay";
-    els.btnLandscape.classList.toggle("active", state.forceLandscape);
+    els.btnLandscape.textContent = isAnyLandscape ? "↕ Dikey" : "🔄 Yatay";
+    els.btnLandscape.classList.toggle("active", isAnyLandscape);
   }
 
   function applyForceLandscape(enable) {
@@ -289,19 +286,31 @@
     }
   }
 
-  function tryEnterFullscreen() {
+  async function tryEnterFullscreenAndNativeLock() {
     try {
       const el = document.documentElement;
       const fn = el.requestFullscreen || el.webkitRequestFullscreen;
       if (fn && !document.fullscreenElement && !document.webkitFullscreenElement) {
-        const p = fn.call(el);
-        if (p && typeof p.catch === "function") p.catch(() => {});
+        await fn.call(el);
       }
-    } catch (_) {}
+      // Android Chrome'da gerçek yatay kilit -> sistem klavyesi de GERÇEKTEN YATAY açılır!
+      if (screen.orientation && typeof screen.orientation.lock === "function") {
+        await screen.orientation.lock("landscape");
+        state.nativeLandscape = true;
+        return true;
+      }
+    } catch (_) {
+      state.nativeLandscape = false;
+    }
+    return false;
   }
 
-  function tryExitFullscreen() {
+  function tryExitFullscreenAndUnlock() {
+    state.nativeLandscape = false;
     try {
+      if (screen.orientation && typeof screen.orientation.unlock === "function") {
+        screen.orientation.unlock();
+      }
       const fn = document.exitFullscreen || document.webkitExitFullscreen;
       if (fn && (document.fullscreenElement || document.webkitFullscreenElement)) {
         const p = fn.call(document);
@@ -310,8 +319,14 @@
     } catch (_) {}
   }
 
-  function enterLandscapeMode(withFullscreen) {
-    if (withFullscreen) tryEnterFullscreen();
+  async function enterLandscapeMode(withFullscreen) {
+    if (withFullscreen) {
+      const locked = await tryEnterFullscreenAndNativeLock();
+      if (locked) {
+        applyForceLandscape(false);
+        return;
+      }
+    }
     if (isPortraitMobile()) {
       applyForceLandscape(true);
     } else {
@@ -320,8 +335,21 @@
   }
 
   function exitLandscapeMode() {
+    tryExitFullscreenAndUnlock();
     applyForceLandscape(false);
-    tryExitFullscreen();
+  }
+
+  function showCelebrationBanner(msg, durationMs) {
+    if (state.celebrationTimer) {
+      clearTimeout(state.celebrationTimer);
+      state.celebrationTimer = null;
+    }
+    els.celebrationBanner.textContent = msg;
+    els.celebrationBanner.classList.remove("hidden");
+    state.celebrationTimer = setTimeout(() => {
+      els.celebrationBanner.classList.add("hidden");
+      state.celebrationTimer = null;
+    }, durationMs || 3500);
   }
 
   /* -------------------- Konfeti Efekti -------------------- */
@@ -787,23 +815,6 @@
     updateClaimButton(els.btnClaimCinko1, "1. Çinko!", Boolean(claims.cinko1), playing && progress.canClaimCinko1, false);
     updateClaimButton(els.btnClaimCinko2, "2. Çinko!", Boolean(claims.cinko2), playing && progress.canClaimCinko2, false);
     updateClaimButton(els.btnClaimTombala, "🏆 TOMBALA!", Boolean(claims.tombala), playing && progress.canClaimTombala, true);
-
-    // Sağ alttaki "Durumun" ilerleme çubuklarını güncelle
-    const rowCounts = [0, 1, 2].map((r) =>
-      me.card[r].filter((v) => v !== null && markedSet.has(v)).length
-    ).sort((a, b) => b - a);
-    const c1Pct = Math.round((rowCounts[0] / 5) * 100);
-    const c2Pct = Math.round((rowCounts[1] / 5) * 100);
-    const tomPct = Math.round((progress.validMarkedCount / 15) * 100);
-    els.progBarC1.style.width = `${c1Pct}%`;
-    els.progBarC2.style.width = `${c2Pct}%`;
-    els.progBarTom.style.width = `${tomPct}%`;
-    els.progIconC1.textContent = rowCounts[0] >= 5 ? "✓" : "○";
-    els.progIconC1.classList.toggle("done", rowCounts[0] >= 5);
-    els.progIconC2.textContent = rowCounts[1] >= 5 ? "✓" : "○";
-    els.progIconC2.classList.toggle("done", rowCounts[1] >= 5);
-    els.progIconTom.textContent = progress.validMarkedCount >= 15 ? "✓" : "○";
-    els.progIconTom.classList.toggle("done", progress.validMarkedCount >= 15);
   }
 
   function updateClaimButton(btn, label, alreadyWon, canClaim, isTombala) {
@@ -938,13 +949,14 @@
     });
   }
 
-  function renderChatMessages() {
-    els.chatMessages.innerHTML = "";
+  function renderChatIntoContainer(container) {
+    if (!container) return;
+    container.innerHTML = "";
     if (!state.messages || state.messages.length === 0) {
       const empty = document.createElement("div");
       empty.className = "chat-empty";
       empty.textContent = "Henüz mesaj yok. İlk mesajı sen gönder!";
-      els.chatMessages.appendChild(empty);
+      container.appendChild(empty);
       return;
     }
 
@@ -971,20 +983,21 @@
 
       wrap.appendChild(head);
       wrap.appendChild(body);
-      els.chatMessages.appendChild(wrap);
+      container.appendChild(wrap);
     });
 
-    els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+    container.scrollTop = container.scrollHeight;
+  }
+
+  function renderChatMessages() {
+    renderChatIntoContainer(els.chatMessages);
+    renderChatIntoContainer(els.inlineChatMessages);
   }
 
   function syncChatUnreadBadge() {
     const hasUnread = !state.chatVisible && state.unreadChatCount > 0;
     els.chatUnreadBadge.classList.toggle("hidden", !hasUnread);
     els.chatUnreadBadge.textContent = String(state.unreadChatCount);
-    if (els.sideChatBadge) {
-      els.sideChatBadge.classList.toggle("hidden", !hasUnread);
-      els.sideChatBadge.textContent = String(state.unreadChatCount);
-    }
   }
 
   function renderLobbyChatMessages() {
@@ -1119,9 +1132,7 @@
         };
         const label = prizeNames[ev.prize] || "ÖDÜL";
         const msg = `🎉 ${ev.actor} — ${label} Yaptı!`;
-        els.celebrationBanner.textContent = msg;
-        els.celebrationBanner.classList.remove("hidden");
-        showToast(msg, "ok");
+        showCelebrationBanner(msg, ev.prize === "tombala" ? 4500 : 3200);
 
         if (ev.prize === "tombala") {
           if (state.player && ev.player_id === state.player.id) bumpStats({ tombala: 1 });
@@ -1284,16 +1295,21 @@
     } catch (_) {}
   }
 
-  async function handleSendChat(rawText) {
+  async function handleSendChat(rawText, fromInline) {
     if (!state.room || !state.player) return;
-    const text = String(rawText ?? els.inputChatMsg.value).trim();
+    const sourceInput = fromInline ? els.inputInlineChat : els.inputChatMsg;
+    const text = String(rawText ?? sourceInput.value).trim();
     if (!text) return;
+    if (window.TombalaProfanity && window.TombalaProfanity.containsProfanity(text)) {
+      showToast("Mesajında uygunsuz veya argo ifadeler bulunuyor, gönderilemedi.", "err");
+      return;
+    }
     const now = Date.now();
     if (now - state.lastChatSentAt < 700) return;
     state.lastChatSentAt = now;
 
     if (rawText === undefined) {
-      els.inputChatMsg.value = "";
+      sourceInput.value = "";
     }
 
     try {
@@ -1306,7 +1322,9 @@
         state.messages.push(sent);
         renderChatMessages();
       }
-    } catch (_) {}
+    } catch (err) {
+      if (err && err.message) showToast(err.message, "err");
+    }
   }
 
   async function handleClaim(type) {
@@ -1591,9 +1609,10 @@
             playerName: name,
             avatarColor: state.selectedColor,
             isPublic: true,
+            settings: { maxPlayers: 8, isQuickMatch: true },
           });
           await enterRoom(room, player);
-          showToast(`⚡ Açık oda yoktu, senin için ${room.code} oluşturuldu!`, "ok");
+          showToast(`⚡ 8 kişilik Hızlı Eşleş lobisi (${room.code}) kuruldu — Lobi Lideri sensin!`, "ok");
         }
       } catch (err) {
         els.homeError.textContent = err.message || "Hızlı oyun başlatılamadı.";
@@ -1809,10 +1828,27 @@
     };
 
     els.btnOpenRoomChat.addEventListener("click", openChatModal);
-    els.sideTabChat.addEventListener("click", openChatModal);
-    els.sideTabPlayers.addEventListener("click", () => {
-      els.sideTabPlayers.classList.add("active");
-      els.sideTabChat.classList.remove("active");
+    els.btnExpandChat.addEventListener("click", openChatModal);
+
+    // CSS force-landscape modunda dikey klavyeyle rahat yazmak için inline inputa tıklanınca düz sohbet penceresini aç
+    els.inputInlineChat.addEventListener("focus", () => {
+      if (state.forceLandscape) {
+        els.inputInlineChat.blur();
+        openChatModal();
+      }
+    });
+
+    els.btnSendInlineChat.addEventListener("click", () => handleSendChat(undefined, true));
+    els.inputInlineChat.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        handleSendChat(undefined, true);
+      }
+    });
+
+    els.celebrationBanner.addEventListener("click", () => {
+      if (state.celebrationTimer) clearTimeout(state.celebrationTimer);
+      els.celebrationBanner.classList.add("hidden");
     });
 
     els.btnCloseChatModal.addEventListener("click", () => {
@@ -1858,7 +1894,7 @@
     });
 
     els.btnLandscape.addEventListener("click", () => {
-      if (state.forceLandscape) {
+      if (state.forceLandscape || state.nativeLandscape) {
         state.userDisabledLandscape = true;
         exitLandscapeMode();
       } else {

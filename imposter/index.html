@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kim Bu? — Imposter | Çok Oyunculu Sosyal Çıkarım Oyunu</title>
+  <meta name="description" content="Herkese ortak bir ünlü/tarihi kişi verilir, köylüler özellik söyler, aradaki Imposter blöf yapar! Hızlı lobi eşleşmesi, arkadaş odaları, yatay mod ve canlı sohbet." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div id="appRoot" class="app-root">
+    <!-- ÜST BAR -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../" class="btn-icon" title="Ana Sayfa" aria-label="Ana Sayfa">🏠</a>
+        <div class="brand">
+          <span class="brand-badge">🕵️</span>
+          <div>
+            <h1 class="brand-title">Kim Bu? <span class="accent">Imposter</span></h1>
+            <p class="brand-sub" id="topRoomSubtitle">Çok Oyunculu Sosyal Çıkarım</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button id="btnLandscape" class="btn-chip hidden" type="button" title="Yatay / Dikey Görünüm">🔄 Yatay</button>
+        <button id="btnHowToPlay" class="btn-chip" type="button" title="Nasıl Oynanır?">📖 Kurallar</button>
+        <button id="btnProfile" class="btn-chip profile-chip" type="button" title="Oyuncu Profili ve İstatistikler">
+          <span id="topProfileAvatar">🕵️</span>
+          <span id="topProfileName">Profil</span>
+        </button>
+        <button id="btnSound" class="btn-icon" type="button" title="Sesi Aç / Kapat" aria-label="Ses">🔊</button>
+        <button id="btnTheme" class="btn-icon" type="button" title="Açık / Koyu Tema" aria-label="Tema">🌙</button>
+      </div>
+    </header>
+
+    <!-- YATAY MOD İPUCU BANNERI (Mobilde oyun başlayınca) -->
+    <div id="rotateHintBanner" class="rotate-banner hidden">
+      <span>📱 Daha geniş masa deneyimi için oyun otomatik yatay düzene geçti.</span>
+      <button id="btnDismissRotate" type="button" class="btn-mini">Tamam</button>
+    </div>
+
+    <!-- TOAST BİLDİRİM -->
+    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+    <!-- ==================== GÖRÜNÜM 1: ANA LOBİ ==================== -->
+    <main id="viewHome" class="view-home">
+      <section class="hero-card">
+        <div class="hero-text">
+          <span class="pill-tag">🎭 3–16 Oyuncu • Gerçek Zamanlı • Yatay Masa</span>
+          <h2>Ortak Kişiyi Tanı, Özelliğini Söyle, <span class="accent">Imposter'ı Yakala!</span></h2>
+          <p>Köylülere rastgele seçilen ünlünün fotoğrafı, özellikleri ve kısa bilgisi gösterilir. Sırayla 1 özellik söyle — ama Imposter'a çok açık verme!</p>
+        </div>
+
+        <div class="identity-bar">
+          <button id="btnPickAvatarQuick" class="avatar-picker-btn" type="button" title="Avatar Değiştir">
+            <span id="homeAvatarDisplay">🕵️</span>
+          </button>
+          <div class="identity-input-wrap">
+            <label for="inputPlayerName">Oyuncu Adın</label>
+            <input id="inputPlayerName" type="text" maxlength="24" placeholder="Örn: DedektifEce" autocomplete="off" />
+          </div>
+          <button id="btnQuickMatch" class="btn-primary btn-glow" type="button">
+            ⚡ Hızlı Eşleşme
+          </button>
+        </div>
+      </section>
+
+      <div class="home-grid">
+        <!-- SOL: ODA KUR & KODLA KATIL & AÇIK LOBİLER -->
+        <div class="home-left">
+          <div class="card-tabs">
+            <button class="tab-btn active" data-tab="create" type="button">🏠 Oda Kur</button>
+            <button class="tab-btn" data-tab="join" type="button">🔑 Kodla Katıl</button>
+            <button class="tab-btn" data-tab="public" type="button">🌐 Açık Lobiler <span id="publicCountBadge" class="badge-count">0</span></button>
+          </div>
+
+          <!-- ODA KUR -->
+          <section id="tabCreate" class="panel-card">
+            <div class="form-grid">
+              <div class="field full">
+                <label for="createRoomName">Oda Adı (İsteğe Bağlı)</label>
+                <input id="createRoomName" type="text" maxlength="40" placeholder="Örn: Akşam Dedektifleri" />
+              </div>
+
+              <div class="field">
+                <label for="createMaxPlayers">Kişi Sayısı (3–16)</label>
+                <select id="createMaxPlayers">
+                  <option value="4">4 Oyuncu</option>
+                  <option value="6">6 Oyuncu</option>
+                  <option value="8" selected>8 Oyuncu</option>
+                  <option value="10">10 Oyuncu</option>
+                  <option value="12">12 Oyuncu</option>
+                  <option value="16">16 Oyuncu</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="createImposterCount">Imposter Sayısı</label>
+                <select id="createImposterCount">
+                  <option value="1" selected>1 Imposter</option>
+                  <option value="2">2 Imposter</option>
+                  <option value="3">3 Imposter</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="createCategory">Kişi Kategorisi</label>
+                <select id="createCategory">
+                  <option value="all" selected>🎲 Karışık (Tümü — 72 Kişi)</option>
+                  <option value="muzik">🎵 Müzik &amp; Sanatçılar</option>
+                  <option value="sinema">🎬 Sinema &amp; Sahne</option>
+                  <option value="spor">⚽ Spor</option>
+                  <option value="bilim">🔬 Bilim &amp; Tarih</option>
+                  <option value="dunya">🌍 Dünya Yıldızları</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="createClueRounds">İpucu Turu</label>
+                <select id="createClueRounds">
+                  <option value="1">1 Tur (Hızlı)</option>
+                  <option value="2" selected>2 Tur (Klasik)</option>
+                  <option value="3">3 Tur (Derin)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="createClueSeconds">Sıra Süresi</label>
+                <select id="createClueSeconds">
+                  <option value="20">20 saniye</option>
+                  <option value="35" selected>35 saniye</option>
+                  <option value="45">45 saniye</option>
+                  <option value="60">60 saniye</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="createVoteSeconds">Oylama Süresi</label>
+                <select id="createVoteSeconds">
+                  <option value="45">45 saniye</option>
+                  <option value="60" selected>60 saniye</option>
+                  <option value="90">90 saniye</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="createPassword">Şifre (Boş = Herkese Açık)</label>
+                <input id="createPassword" type="password" maxlength="24" placeholder="İsteğe bağlı şifre" />
+              </div>
+
+              <div class="field toggle-col">
+                <label class="switch-row">
+                  <input id="createIsPublic" type="checkbox" checked />
+                  <span>Açık lobi listesinde &amp; Hızlı Eşleşmede görünsün</span>
+                </label>
+                <label class="switch-row">
+                  <input id="createShowCategory" type="checkbox" checked />
+                  <span>Imposter kategoriyi görebilsin</span>
+                </label>
+                <label class="switch-row">
+                  <input id="createLastChance" type="checkbox" checked />
+                  <span>Imposter yakalanınca Son Şans tahmini olsun</span>
+                </label>
+              </div>
+            </div>
+
+            <button id="btnCreateRoom" class="btn-primary full-width" type="button">🎭 Odayı Kur ve Davet Et</button>
+          </section>
+
+          <!-- KODLA KATIL -->
+          <section id="tabJoin" class="panel-card hidden">
+            <div class="form-grid">
+              <div class="field full">
+                <label for="joinRoomCode">6 Haneli Oda Kodu</label>
+                <input id="joinRoomCode" type="text" inputmode="numeric" maxlength="6" placeholder="Örn: 482915" class="code-input" />
+              </div>
+              <div class="field full">
+                <label for="joinRoomPassword">Oda Şifresi (Şifreliyse)</label>
+                <input id="joinRoomPassword" type="password" maxlength="24" placeholder="Şifresizse boş bırakın" />
+              </div>
+            </div>
+            <button id="btnJoinRoom" class="btn-primary full-width" type="button">🚪 Odaya Katıl</button>
+          </section>
+
+          <!-- AÇIK LOBİLER -->
+          <section id="tabPublic" class="panel-card hidden">
+            <div class="panel-header-row">
+              <h3>Bekleyen Açık Lobiler</h3>
+              <button id="btnRefreshRooms" class="btn-mini" type="button">↻ Yenile</button>
+            </div>
+            <div id="publicRoomsList" class="public-rooms-list">
+              <div class="empty-state">Açık lobi aranıyor...</div>
+            </div>
+          </section>
+        </div>
+
+        <!-- SAĞ: GENEL LOBİ SOHBETİ (1 SAATLİK OTOMATİK TEMİZLİK) -->
+        <aside class="panel-card lobby-chat-card">
+          <div class="panel-header-row">
+            <div>
+              <h3>💬 Genel Lobi Sohbeti</h3>
+              <p class="chat-policy-note">🛡️ Argo korumalı • Mesajlar her 1 saatte otomatik silinir</p>
+            </div>
+          </div>
+          <div id="lobbyChatMessages" class="chat-messages">
+            <div class="empty-state">Henüz mesaj yok. Selam ver veya oda kodunu paylaş!</div>
+          </div>
+          <form id="lobbyChatForm" class="chat-form">
+            <input id="lobbyChatInput" type="text" maxlength="240" placeholder="Genel sohbete yaz... (6 haneli kod paylaşabilirsin)" autocomplete="off" />
+            <button type="submit" class="btn-primary">Gönder</button>
+          </form>
+        </aside>
+      </div>
+    </main>
+
+    <!-- ==================== GÖRÜNÜM 2: ODA & OYUN MASASI (YATAY UYUMLU) ==================== -->
+    <main id="viewRoom" class="view-room hidden">
+      <!-- ODA ÜST BİLGİ ŞERİDİ -->
+      <div class="room-strip">
+        <div class="room-strip-left">
+          <span class="room-code-pill" id="roomCodePill" title="Kodu Kopyala">KOD: <strong id="roomCodeText">------</strong> 📋</span>
+          <span class="phase-pill" id="phasePill">⏳ Lobi</span>
+          <span class="timer-pill hidden" id="timerPill">⏱️ <strong id="timerText">00</strong>s</span>
+        </div>
+        <div class="room-strip-right">
+          <button id="btnCopyInvite" class="btn-mini" type="button">🔗 Davet Linki</button>
+          <button id="btnWhatsappInvite" class="btn-mini btn-wa" type="button">📲 WhatsApp</button>
+          <button id="btnToggleCardDrawer" class="btn-mini btn-secret hidden" type="button">🃏 Gizli Kartım</button>
+          <button id="btnLeaveRoom" class="btn-mini btn-danger" type="button">🚪 Çık</button>
+        </div>
+      </div>
+
+      <!-- ANA İKİ SÜTUNLU MASA (Yatayda yan yana, dikeyde alt alta) -->
+      <div class="room-workspace">
+        <!-- SOL / ORTA: LOBİ VEYA AKTİF OYUN ALANI -->
+        <section class="table-stage">
+          <!-- A) LOBİ BEKLEME EKRANI -->
+          <div id="stageLobby" class="stage-section">
+            <div class="lobby-stage-grid">
+              <div class="lobby-players-panel">
+                <div class="panel-header-row">
+                  <h3>👥 Oyuncular (<span id="lobbyPlayerCount">0/8</span>)</h3>
+                  <button id="btnToggleReady" class="btn-secondary" type="button">✅ Hazırım</button>
+                </div>
+                <div id="lobbyPlayersGrid" class="lobby-players-grid"></div>
+              </div>
+
+              <div class="lobby-settings-panel">
+                <div class="panel-header-row">
+                  <h3>⚙️ Oda Ayarları</h3>
+                  <span id="hostBadgeText" class="mini-tag">Kurucu</span>
+                </div>
+                <div class="settings-compact">
+                  <label>
+                    <span>Kişi Limiti</span>
+                    <select id="roomMaxPlayers" class="host-only">
+                      <option value="4">4</option>
+                      <option value="6">6</option>
+                      <option value="8">8</option>
+                      <option value="10">10</option>
+                      <option value="12">12</option>
+                      <option value="16">16</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>Imposter Sayısı</span>
+                    <select id="roomImposterCount" class="host-only">
+                      <option value="1">1 Imposter</option>
+                      <option value="2">2 Imposter</option>
+                      <option value="3">3 Imposter</option>
+                      <option value="4">4 Imposter</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>Kategori</span>
+                    <select id="roomCategory" class="host-only">
+                      <option value="all">🎲 Karışık (Tümü)</option>
+                      <option value="muzik">🎵 Müzik &amp; Sanatçılar</option>
+                      <option value="sinema">🎬 Sinema &amp; Sahne</option>
+                      <option value="spor">⚽ Spor</option>
+                      <option value="bilim">🔬 Bilim &amp; Tarih</option>
+                      <option value="dunya">🌍 Dünya Yıldızları</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>İpucu Turu</span>
+                    <select id="roomClueRounds" class="host-only">
+                      <option value="1">1 Tur</option>
+                      <option value="2">2 Tur</option>
+                      <option value="3">3 Tur</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>Sıra Süresi</span>
+                    <select id="roomClueSeconds" class="host-only">
+                      <option value="20">20 sn</option>
+                      <option value="35">35 sn</option>
+                      <option value="45">45 sn</option>
+                      <option value="60">60 sn</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>Oylama Süresi</span>
+                    <select id="roomVoteSeconds" class="host-only">
+                      <option value="45">45 sn</option>
+                      <option value="60">60 sn</option>
+                      <option value="90">90 sn</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div class="settings-switches">
+                  <label class="switch-row">
+                    <input id="roomShowCategory" type="checkbox" class="host-only" />
+                    <span>Imposter kategoriyi görsün</span>
+                  </label>
+                  <label class="switch-row">
+                    <input id="roomLastChance" type="checkbox" class="host-only" />
+                    <span>Son Şans tahmini aktif</span>
+                  </label>
+                  <label class="switch-row">
+                    <input id="roomIsPublic" type="checkbox" class="host-only" />
+                    <span>Açık lobi / Hızlı Eşleşme</span>
+                  </label>
+                </div>
+
+                <div class="lobby-start-bar">
+                  <p id="startHintText" class="muted-small">Oyunu başlatmak için en az 3 oyuncu gereklidir.</p>
+                  <button id="btnStartGame" class="btn-primary btn-glow full-width hidden" type="button">🎬 Oyunu Başlat</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- B) AKTİF OYUN MASASI (ROL + İPUCU + OYLAMA + SON ŞANS + FİNAL) -->
+          <div id="stageGame" class="stage-section hidden">
+            <!-- ROL VE GİZLİ KİŞİ KARTI BANNERI -->
+            <div id="secretRoleCard" class="secret-card">
+              <div class="secret-card-top">
+                <span id="roleBadge" class="role-badge">🕵️ Rol Yükleniyor...</span>
+                <button id="btnTogglePrivacy" class="btn-mini" type="button" title="Yanındaki görmesin diye kartı gizle">👁️ Gizle</button>
+              </div>
+              <div id="secretCardBody" class="secret-card-body">
+                <!-- JS tarafından doldurulur (Köylü: Fotoğraf + Özellikler + Kısa Bilgi | Imposter: Kategori + Blöf Rehberi) -->
+              </div>
+            </div>
+
+            <!-- FAZ AKSİYON ŞERİDİ (Sıra sendeyse ipucu yaz / Oylama / Son Şans / Tur Sonu Podyumu) -->
+            <div id="actionBanner" class="action-banner"></div>
+
+            <!-- MASA ETRAFINDAKİ OYUNCULAR VE VERİLEN İPUÇLARI -->
+            <div class="table-players-wrap">
+              <div class="panel-header-row">
+                <h3 id="tableSectionTitle">🎭 Masa &amp; İpuçları</h3>
+                <span id="roundProgressBadge" class="mini-tag">Tur 1</span>
+              </div>
+              <div id="tablePlayersGrid" class="table-players-grid"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SAĞ: CANLI ODA SOHBETİ (+ HAYALET SOHBETİ) -->
+        <aside class="room-chat-panel">
+          <div class="panel-header-row">
+            <div>
+              <h3 id="roomChatTitle">💬 Oda Sohbeti</h3>
+              <p class="chat-policy-note">🛡️ Argo engelli • 1 saatte otomatik temizlenir</p>
+            </div>
+          </div>
+          <div id="roomChatMessages" class="chat-messages"></div>
+          <form id="roomChatForm" class="chat-form">
+            <input id="roomChatInput" type="text" maxlength="240" placeholder="Oda sohbetine yaz..." autocomplete="off" />
+            <button type="submit" class="btn-primary">Gönder</button>
+          </form>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <!-- ==================== MODAL: PROFİL & İSTATİSTİKLER ==================== -->
+  <div id="modalProfile" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+    <div class="modal-backdrop" data-close="modalProfile"></div>
+    <div class="modal-content modal-lg">
+      <div class="modal-header">
+        <h2 id="profileModalTitle">🕵️ Oyuncu Profili &amp; İstatistikler</h2>
+        <button class="btn-icon" data-close="modalProfile" type="button" aria-label="Kapat">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="profile-edit-row">
+          <div class="field full">
+            <label for="profileNameInput">Oyuncu Adı (Argo Korumalı)</label>
+            <div class="inline-save">
+              <input id="profileNameInput" type="text" maxlength="24" placeholder="Oyuncu adın" />
+              <button id="btnSaveProfile" class="btn-primary" type="button">Kaydet</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Avatar Seç</label>
+          <div id="avatarGrid" class="avatar-grid"></div>
+        </div>
+
+        <div class="stats-grid" id="profileStatsGrid"></div>
+
+        <h3 class="sub-heading">🏅 Başarımlar &amp; Rozetler</h3>
+        <div id="profileBadgesGrid" class="badges-grid"></div>
+
+        <h3 class="sub-heading">🕒 Son Maç Geçmişi</h3>
+        <div id="profileHistoryList" class="history-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: NASIL OYNANIR / KURALLAR ==================== -->
+  <div id="modalRules" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="rulesModalTitle">
+    <div class="modal-backdrop" data-close="modalRules"></div>
+    <div class="modal-content modal-lg">
+      <div class="modal-header">
+        <h2 id="rulesModalTitle">📖 Nasıl Oynanır? — Kim Bu? Imposter</h2>
+        <button class="btn-icon" data-close="modalRules" type="button" aria-label="Kapat">✕</button>
+      </div>
+      <div class="modal-body rules-body">
+        <div class="rule-step">
+          <span class="rule-num">1</span>
+          <div>
+            <h4>Rastgele Gizli Kişi &amp; Roller</h4>
+            <p>Oyun başladığında 72 kişilik havuzdan rastgele 1 kişi seçilir. <strong>Köylülere</strong> o kişinin fotoğrafı, mesleği, yaşı/dönemi, özellikleri ve kısa bilgisi gösterilir. <strong>Imposter</strong> ise gizli kişiyi bilmez (ayar açıksa yalnızca kategoriyi görür).</p>
+          </div>
+        </div>
+        <div class="rule-step">
+          <span class="rule-num">2</span>
+          <div>
+            <h4>Sırayla Özellik / İpucu Söyleme</h4>
+            <p>Her oyuncu sırası geldiğinde seçilen kişiyle ilgili <strong>1 kısa özellik</strong> yazar (ör: <em>"Anadolu rock sanatçısı"</em>, <em>"56 yaşında vefat etti"</em>, <em>"Uzun saçlı"</em>). Gizli kişinin adını doğrudan yazmak yasaktır! Çok bariz ipucu verirsen Imposter kişiyi anlar; çok alakasız verirsen sen şüphe çekersin.</p>
+          </div>
+        </div>
+        <div class="rule-step">
+          <span class="rule-num">3</span>
+          <div>
+            <h4>Tartışma &amp; Oylama</h4>
+            <p>İpucu turları bittiğinde oyuncular sohbetten tartışır ve en şüpheli buldukları kişiye oy verir (veya <em>Pas Geç</em>). En çok oyu alan elenir ve gerçek rolü açıklanır. Eşitlikte kimse elenmez.</p>
+          </div>
+        </div>
+        <div class="rule-step">
+          <span class="rule-num">4</span>
+          <div>
+            <h4>Son Şans &amp; Kazanma Koşulları</h4>
+            <p>Son Imposter yakalandığında (ayar açıksa) 20 saniye içinde gizli kişiyi doğru tahmin ederek oyunu çalabilir! Tüm Imposter'lar yakalanırsa <strong>Köylüler</strong>, Imposter sayısı hayattaki Köylü sayısına ulaşır veya Son Şans bilinirse <strong>Imposter'lar</strong> kazanır.</p>
+          </div>
+        </div>
+        <div class="rule-step">
+          <span class="rule-num">5</span>
+          <div>
+            <h4>Güvenlik, Argo Koruması &amp; Yatay Mod</h4>
+            <p>İsimler, ipuçları ve sohbet argo filtresiyle korunur; sohbet mesajları her 1 saatte otomatik temizlenir. Elenen oyuncular oyun bitene kadar hayalet sohbetinde yazışır. Mobilde oyun başlayınca otomatik yatay masa moduna geçilir.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCRIPTS -->
+  <script src="js/profanity.js"></script>
+  <script src="js/people.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/realtime.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

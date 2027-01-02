@@ -4,6 +4,22 @@ Tarayıcıdan doğrudan oynanabilen ve kullanılabilen ücretsiz web uygulamalar
 
 ---
 
+## 🕵️ Kim Bu? — Imposter (Çok Oyunculu Sosyal Çıkarım)
+
+Herkese ortak bir ünlü, sanatçı, sporcu veya tarihi kişi verilir; **Köylüler** o kişinin fotoğrafını, özelliklerini ve kısa bilgisini görüp sırayla 1 ipucu söyler, aradaki **Imposter** blöf yapar!
+
+👉 **[Kim Bu? — Imposter Oyna](https://yusufbzdl.github.io/denemeler/imposter/)**
+
+### Öne Çıkan Özellikler
+- **⚡ Hızlı Eşleşme, Açık Lobiler & Özel Odalar:** Tek tıkla herkese açık lobiye katıl ya da şifreli/şifresiz arkadaş odası kurup 6 haneli kod / WhatsApp linkiyle davet et.
+- **👑 Kişi Sayısına Göre Kurucu Kontrollü Imposter:** 3–16 kişilik odalarda lobi kurucusu dengeli sınırlar içinde 1–4 Imposter, kategori, ipucu turu ve süreleri seçer.
+- **🃏 72 Kişilik Zengin Kart Havuzu & Göz Koruması:** Köylülere rastgele seçilen kişinin gerçek portre fotoğrafı (yedek SVG destekli), mesleği, yaşı/dönemi, 4 ikonik özelliği ve kısa biyografisi gösterilir; yanındaki görmesin diye tek tıkla gizlenebilir.
+- **🔐 Gerçek Sunucu Rol İzolasyonu & Anti-Spoiler:** Gizli kişi bilgisi `SECURITY DEFINER` RPC ile yalnızca köylülere iletilir; Imposter ağ trafiğinden kişiyi göremez. İpucunda kişinin adını doğrudan yazmak engellenir; son Imposter yakalanırsa **Son Şans** tahmini yapabilir.
+- **🔄 Otomatik Yatay Masa Modu:** Mobilde oyun başlayınca otomatik yatay düzene geçer; üst bardan tek tıkla Yatay/Dikey geçiş yapılabilir.
+- **🛡️ Argo Korumalı Sohbet, 1 Saatlik Temizlik & Profil:** Genel lobi, oda içi ve elenenler için hayalet sohbeti; 1 saatte otomatik temizlik, avatarlı oyuncu profili, istatistikler ve başarımlar.
+
+---
+
 ## ❌⭕ XOX Arena (1v1 Hızlı Eşleşme, Takım Savaşı & Turnuva)
 
 Tek başına **⚡ Hızlı 1v1 Eşleşme** veya **🤖 Yapay Zekâ** ile oyna; arkadaşlarınla **🔵🔴 Mavi vs Kırmızı Takım Lobisi** (2'nin katları) veya **🏆 4 / 8 / 16 Kişilik Eleme Turnuvası** kur!

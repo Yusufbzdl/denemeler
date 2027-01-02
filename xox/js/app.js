@@ -422,23 +422,46 @@
     }
   }
 
-  function initTheme() {
-    let theme = "dark";
+  const THEMES = [
+    { id: "chalk", label: "🟢 Tahta" },
+    { id: "minimal", label: "⬛ Minimal" },
+    { id: "neon", label: "🌌 Neon" },
+  ];
+
+  function applyTheme(themeId) {
+    const valid = THEMES.find((t) => t.id === themeId) || THEMES[0];
+    document.documentElement.setAttribute("data-theme", valid.id);
+    const btn = $("themeToggleBtn");
+    if (btn) btn.textContent = valid.label;
     try {
-      theme = localStorage.getItem(THEME_KEY) || "dark";
+      localStorage.setItem(THEME_KEY, valid.id);
     } catch (_) {}
-    document.documentElement.setAttribute("data-theme", theme);
-    $("themeToggleBtn").textContent = theme === "dark" ? "🌙" : "☀️";
+    // Tema değişince (padding/border değişebileceği için) SVG çizgilerini yeniden hizala
+    requestAnimationFrame(() => {
+      ["xoxBoard", "soloBoard", "tutBoard"].forEach((id) => {
+        const b = $(id);
+        if (b && b._svgEl && b._lastScoredLines) {
+          drawScoreLines(b, b._svgEl, b._lastScoredLines);
+        }
+      });
+    });
+  }
+
+  function initTheme() {
+    let saved = "chalk";
+    try {
+      saved = localStorage.getItem(THEME_KEY) || "chalk";
+    } catch (_) {}
+    if (!THEMES.some((t) => t.id === saved)) saved = "chalk";
+    applyTheme(saved);
   }
 
   function toggleTheme() {
-    const current = document.documentElement.getAttribute("data-theme") || "dark";
-    const next = current === "dark" ? "light" : "dark";
-    document.documentElement.setAttribute("data-theme", next);
-    $("themeToggleBtn").textContent = next === "dark" ? "🌙" : "☀️";
-    try {
-      localStorage.setItem(THEME_KEY, next);
-    } catch (_) {}
+    const current = document.documentElement.getAttribute("data-theme") || "chalk";
+    const idx = THEMES.findIndex((t) => t.id === current);
+    const next = THEMES[(idx + 1) % THEMES.length];
+    applyTheme(next.id);
+    showToast(`Tema: ${next.label}`, "success");
   }
 
   /* ---------------- GÖRÜNÜM GEÇİŞİ ---------------- */
@@ -999,6 +1022,8 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "xox-cell";
+      if ((i + 1) % n === 0) btn.classList.add("no-right");
+      if (i >= total - n) btn.classList.add("no-bottom");
       if (val === "X" || val === "O") {
         btn.classList.add(val === "X" ? "cell-x" : "cell-o");
         const span = document.createElement("span");

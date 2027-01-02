@@ -1219,6 +1219,149 @@ input[type="text"]:focus,
   color: var(--green);
 }
 
+/* ================= TEMA DEĞİŞTİRİCİ BUTONU ================= */
+.theme-cycle-btn {
+  height: 38px;
+  padding: 0 11px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(148, 163, 184, 0.12);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+.theme-cycle-btn:hover {
+  background: rgba(148, 163, 184, 0.22);
+  border-color: var(--gold);
+  transform: translateY(-1px);
+}
+
+/* ================= TEMA 1: YEŞİL KARA TAHTA & TEBEŞİR (VARSAYILAN) ================= */
+[data-theme="chalk"] {
+  --bg: #153121;
+  --bg-elev: rgba(17, 42, 28, 0.92);
+  --bg-card: rgba(20, 49, 33, 0.86);
+  --border: rgba(248, 250, 252, 0.2);
+  --text: #f8fafc;
+  --muted: #b7d3c2;
+  --blue: #7dd3fc;
+  --blue-strong: #0284c7;
+  --blue-glow: rgba(125, 211, 252, 0.45);
+  --red: #fda4af;
+  --red-strong: #e11d48;
+  --red-glow: rgba(253, 164, 175, 0.45);
+  --gold: #fde047;
+  --gold-strong: #ca8a04;
+  --green: #86efac;
+  --cell-bg: rgba(15, 38, 25, 0.65);
+  --cell-hover: rgba(255, 255, 255, 0.08);
+  --shadow: 0 18px 42px rgba(4, 16, 10, 0.55);
+}
+
+[data-theme="chalk"] body {
+  background:
+    radial-gradient(circle at 22% 18%, rgba(255, 255, 255, 0.06), transparent 45%),
+    radial-gradient(circle at 80% 78%, rgba(255, 255, 255, 0.04), transparent 50%),
+    linear-gradient(155deg, #1b422c 0%, #143221 55%, #0f2619 100%);
+}
+[data-theme="chalk"] .bg-orb { opacity: 0.08; }
+
+[data-theme="chalk"] .xox-board {
+  gap: 0;
+  padding: 18px;
+  border-radius: 16px;
+  background:
+    radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.07), transparent 55%),
+    linear-gradient(145deg, #1e4b32 0%, #153825 100%);
+  border: 6px solid #7c4a21;
+  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.45), 0 14px 32px rgba(0, 0, 0, 0.4);
+}
+
+[data-theme="chalk"] .xox-cell {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  border-right: 3px solid rgba(255, 255, 255, 0.72);
+  border-bottom: 3px solid rgba(255, 255, 255, 0.72);
+  font-family: "Patrick Hand", "Chalkboard SE", "Comic Sans MS", cursive;
+  font-size: clamp(1.25rem, calc(12.2rem / var(--board-size)), 4.2rem);
+}
+[data-theme="chalk"] .xox-cell.no-right { border-right: none; }
+[data-theme="chalk"] .xox-cell.no-bottom { border-bottom: none; }
+[data-theme="chalk"] .xox-cell:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.09);
+  box-shadow: none;
+}
+[data-theme="chalk"] .xox-cell.cell-x .cell-glyph,
+[data-theme="chalk"] .xox-cell.cell-o .cell-glyph {
+  color: #f8fafc;
+  text-shadow: 0 0 6px rgba(255, 255, 255, 0.4), 1px 1px 0 rgba(255, 255, 255, 0.2);
+}
+[data-theme="chalk"] .xox-cell.cell-scored-blue { background: rgba(125, 211, 252, 0.14); }
+[data-theme="chalk"] .xox-cell.cell-scored-red { background: rgba(253, 164, 175, 0.14); }
+[data-theme="chalk"] .xox-cell.cell-last-move {
+  box-shadow: inset 0 0 0 2px rgba(253, 224, 71, 0.75);
+}
+
+/* ================= TEMA 2: MİNİMAL SİYAH-BEYAZ IZGARA ================= */
+[data-theme="minimal"] {
+  --bg: #000000;
+  --bg-elev: rgba(0, 0, 0, 0.95);
+  --bg-card: #0a0a0a;
+  --border: rgba(255, 255, 255, 0.22);
+  --text: #ffffff;
+  --muted: #a1a1aa;
+  --blue: #38bdf8;
+  --blue-strong: #2563eb;
+  --red: #fb7185;
+  --red-strong: #e11d48;
+  --gold: #fbbf24;
+  --green: #4ade80;
+  --cell-bg: #000000;
+  --cell-hover: #18181b;
+  --shadow: 0 12px 32px rgba(0, 0, 0, 0.8);
+}
+
+[data-theme="minimal"] .bg-orb { display: none; }
+
+[data-theme="minimal"] .xox-board {
+  gap: 0;
+  padding: 14px;
+  border-radius: 12px;
+  background: #000000;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+}
+
+[data-theme="minimal"] .xox-cell {
+  border: none;
+  border-radius: 0;
+  background: #000000;
+  border-right: 3px solid #ffffff;
+  border-bottom: 3px solid #ffffff;
+  font-weight: 800;
+  font-size: clamp(1.1rem, calc(10.8rem / var(--board-size)), 3.6rem);
+}
+[data-theme="minimal"] .xox-cell.no-right { border-right: none; }
+[data-theme="minimal"] .xox-cell.no-bottom { border-bottom: none; }
+[data-theme="minimal"] .xox-cell:hover:not(:disabled) {
+  background: #141414;
+  box-shadow: none;
+}
+[data-theme="minimal"] .xox-cell.cell-x .cell-glyph,
+[data-theme="minimal"] .xox-cell.cell-o .cell-glyph {
+  color: #ffffff;
+  text-shadow: none;
+}
+[data-theme="minimal"] .xox-cell.cell-scored-blue { background: rgba(56, 189, 248, 0.14); }
+[data-theme="minimal"] .xox-cell.cell-scored-red { background: rgba(251, 113, 133, 0.14); }
+[data-theme="minimal"] .xox-cell.cell-last-move {
+  box-shadow: inset 0 0 0 2px #fbbf24;
+}
+
 @media (max-width: 720px) {
   .main-menu-grid { grid-template-columns: 1fr; }
   .menu-card {

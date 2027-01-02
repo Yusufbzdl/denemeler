@@ -196,6 +196,7 @@
 
   function syncLandscapeMode(forceRedraw) {
     const inGame = isActiveGameScreen();
+    document.body.classList.toggle("in-game", inGame);
     const isPortraitViewport = window.innerHeight > window.innerWidth;
     const isMobileWidth = Math.min(window.innerWidth, window.innerHeight) <= 860;
     const rotBtn = $("rotateToggleBtn");
@@ -212,21 +213,15 @@
 
     if (changed || forceRedraw) {
       document.body.classList.toggle("force-landscape", shouldForce);
-      if (shouldForce) {
-        document.documentElement.style.setProperty("--fl-w", `${window.innerHeight}px`);
-        document.documentElement.style.setProperty("--fl-h", `${window.innerWidth}px`);
-      } else {
-        document.documentElement.style.removeProperty("--fl-w");
-        document.documentElement.style.removeProperty("--fl-h");
-      }
-
       requestAnimationFrame(() => {
-        ["xoxBoard", "soloBoard"].forEach((id) => {
-          const b = $(id);
-          if (b && b._svgEl && b._lastScoredLines) {
-            drawScoreLines(b, b._svgEl, b._lastScoredLines);
-          }
-        });
+        setTimeout(() => {
+          ["xoxBoard", "soloBoard"].forEach((id) => {
+            const b = $(id);
+            if (b && b._svgEl && b._lastScoredLines) {
+              drawScoreLines(b, b._svgEl, b._lastScoredLines);
+            }
+          });
+        }, 40);
       });
     }
   }
@@ -1565,11 +1560,17 @@
 
   /* ---------------- OLAY BAĞLANTILARI ---------------- */
   function bindEvents() {
-    $("soundToggleBtn").addEventListener("click", () => {
+    const toggleSoundAll = () => {
       const m = AudioFX.toggleMute();
-      $("soundToggleBtn").textContent = m ? "🔇" : "🔊";
-    });
-    $("soundToggleBtn").textContent = AudioFX.isMuted() ? "🔇" : "🔊";
+      const icon = m ? "🔇" : "🔊";
+      $("soundToggleBtn").textContent = icon;
+      if ($("roomSoundBtn")) $("roomSoundBtn").textContent = icon;
+    };
+    $("soundToggleBtn").addEventListener("click", toggleSoundAll);
+    $("roomSoundBtn")?.addEventListener("click", toggleSoundAll);
+    const initSoundIcon = AudioFX.isMuted() ? "🔇" : "🔊";
+    $("soundToggleBtn").textContent = initSoundIcon;
+    if ($("roomSoundBtn")) $("roomSoundBtn").textContent = initSoundIcon;
 
     // Profil & Kurallar Modalları
     $("openProfileBtn").addEventListener("click", () => {
@@ -1680,11 +1681,18 @@
       }
     });
 
-    $("rotateToggleBtn")?.addEventListener("click", () => {
+    const toggleRotateAll = () => {
       const active = document.body.classList.contains("force-landscape");
       state.landscapeOverride = !active;
       syncLandscapeMode(true);
-    });
+    };
+    $("rotateToggleBtn")?.addEventListener("click", toggleRotateAll);
+    $("roomRotateBtn")?.addEventListener("click", toggleRotateAll);
+    $("soloRotateBtn")?.addEventListener("click", toggleRotateAll);
+
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", () => syncLandscapeMode(true));
+    }
 
     // Mesaj/isim yazarken telefon dikse dik, yataysa yatay kalsın (klavye çakışmasını önler)
     document.addEventListener("focusin", (e) => {

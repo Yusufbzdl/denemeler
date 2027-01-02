@@ -1326,81 +1326,167 @@ body.force-landscape {
   padding: 0;
   margin: 0;
   overflow: hidden;
-  width: 100vw;
-  height: 100vh;
+  width: 100dvw;
+  height: 100dvh;
 }
 body.force-landscape .app-shell {
   position: fixed;
   top: 0;
   left: 0;
-  width: var(--fl-w, 100vh);
-  height: var(--fl-h, 100vw);
+  width: 100dvh;
+  height: 100dvw;
   max-width: none;
   margin: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
   transform: rotate(90deg) translateY(-100%);
   transform-origin: top left;
-  -webkit-overflow-scrolling: touch;
 }
 
-/* Force-landscape kompakt oyun yerleşimi: Sol X/O | Orta Tahta | Sağ Takımlar */
+/* Yatay oyun sırasında .topbar gizlenir, tüm alan oyuna kalır! */
 body.force-landscape .topbar {
-  padding: 4px 10px;
+  display: none !important;
 }
-body.force-landscape .brand-logo { padding: 3px 8px; font-size: 0.9rem; }
-body.force-landscape .icon-btn { width: 30px; height: 30px; font-size: 0.9rem; }
-body.force-landscape .profile-pill-btn { padding: 2px 8px 2px 4px; font-size: 0.76rem; }
-body.force-landscape .profile-pill-avatar { width: 22px; height: 22px; font-size: 0.85rem; }
 body.force-landscape .container {
-  padding: 4px 8px 6px;
+  flex: 1;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  padding: 4px 8px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+body.force-landscape #roomView.active,
+body.force-landscape #soloView.active {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+body.force-landscape #gameStage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 body.force-landscape .room-header {
   padding: 4px 10px;
-  margin-bottom: 6px;
+  margin-bottom: 5px;
   gap: 6px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+body.force-landscape .room-meta {
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow: hidden;
+}
+body.force-landscape #shareWhatsappBtn,
+body.force-landscape #roomBoardInfo {
+  display: none;
+}
+body.force-landscape .bracket-section {
+  padding: 6px 10px;
+  margin-bottom: 5px;
+  flex-shrink: 0;
 }
 body.force-landscape .arena-3col,
 body.force-landscape .arena-3col.solo-arena {
-  grid-template-columns: 78px minmax(0, 1fr) 215px;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  max-width: none;
+  margin: 0;
+  grid-template-columns: 76px minmax(0, 1fr) 220px !important;
   gap: 8px;
   align-items: stretch;
 }
-body.force-landscape .board-stage {
-  width: min(100%, calc(var(--fl-h, 100vw) - 96px));
+body.force-landscape .arena-center {
+  justify-content: center;
+  height: 100%;
+  min-height: 0;
 }
-body.force-landscape .arena-left { padding: 8px 6px; gap: 8px; }
-body.force-landscape .letter-picker.vertical .letter-btn { height: 44px; font-size: 1.4rem; }
-body.force-landscape .team-stack-card { padding: 7px 9px; gap: 4px; }
-body.force-landscape .player-list.compact .player-item { padding: 4px 7px; font-size: 0.76rem; }
-body.force-landscape .compact-chat { padding: 8px; gap: 6px; }
-body.force-landscape .compact-chat .chat-messages { height: 58px; padding: 6px; }
+body.force-landscape .board-wrap {
+  height: 100%;
+  align-items: center;
+}
+body.force-landscape .board-stage {
+  width: min(100%, calc(100dvw - 56px));
+  max-height: calc(100dvw - 56px);
+}
+body.force-landscape .xox-board {
+  padding: 10px !important;
+  border-width: 4px !important;
+  border-bottom-width: 7px !important;
+}
+body.force-landscape .arena-left {
+  padding: 8px 6px;
+  gap: 6px;
+}
+body.force-landscape .letter-picker.vertical .letter-btn {
+  height: 44px;
+  font-size: 1.4rem;
+}
+body.force-landscape .arena-right {
+  min-height: 0;
+  overflow-y: auto;
+  gap: 6px;
+}
+body.force-landscape .team-stack-card {
+  padding: 6px 8px;
+  gap: 3px;
+  flex-shrink: 0;
+}
+body.force-landscape .player-list.compact .player-item {
+  padding: 3px 6px;
+  font-size: 0.74rem;
+}
+body.force-landscape .compact-chat {
+  min-height: 95px;
+  padding: 6px;
+  gap: 4px;
+}
+body.force-landscape .compact-chat .chat-messages {
+  min-height: 44px;
+  max-height: 110px;
+  padding: 5px;
+}
+body.force-landscape .toast-container {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+}
 
 /* Fiziksel yatay telefonlar (ekran yüksekliği <= 560px) — Hiçbir şey taşmaz, yarısı kaybolmaz! */
 @media (orientation: landscape) and (max-height: 560px) {
-  .topbar { padding: 4px 10px; }
-  .brand-logo { padding: 3px 8px; font-size: 0.9rem; }
-  .icon-btn { width: 30px; height: 30px; font-size: 0.9rem; }
-  .profile-pill-btn { padding: 2px 8px 2px 4px; font-size: 0.76rem; }
-  .profile-pill-avatar { width: 22px; height: 22px; font-size: 0.85rem; }
-  .container { padding: 4px 10px 8px; }
-  .room-header { padding: 4px 10px; margin-bottom: 6px; gap: 6px; }
+  body.in-game .topbar { display: none !important; }
+  .container { padding: 4px 10px 6px; max-width: none; }
+  .room-header { padding: 4px 10px; margin-bottom: 5px; gap: 6px; flex-wrap: nowrap; }
+  .room-meta { flex-wrap: nowrap; gap: 6px; }
+  #shareWhatsappBtn { display: none; }
   .arena-3col,
   .arena-3col.solo-arena {
-    grid-template-columns: 82px minmax(0, 1fr) 215px !important;
+    grid-template-columns: 80px minmax(0, 1fr) 225px !important;
     gap: 10px;
     align-items: stretch;
+    height: calc(100dvh - 50px);
   }
+  .arena-center { justify-content: center; height: 100%; }
+  .board-wrap { height: 100%; align-items: center; }
   .board-stage {
-    width: min(100%, calc(100dvh - 96px));
+    width: min(100%, calc(100dvh - 60px));
+    max-height: calc(100dvh - 60px);
   }
-  .arena-left { padding: 8px 6px; gap: 8px; }
+  .arena-left { padding: 8px 6px; gap: 6px; }
   .letter-picker.vertical { flex-direction: column !important; width: 100% !important; }
   .letter-picker.vertical .letter-btn { width: 100% !important; height: 44px !important; font-size: 1.4rem; }
-  .team-stack-card { padding: 7px 9px; gap: 4px; }
-  .player-list.compact .player-item { padding: 4px 7px; font-size: 0.76rem; }
-  .compact-chat { padding: 8px; gap: 6px; }
-  .compact-chat .chat-messages { height: 60px; padding: 6px; }
+  .arena-right { min-height: 0; overflow-y: auto; gap: 6px; }
+  .team-stack-card { padding: 6px 8px; gap: 3px; flex-shrink: 0; }
+  .player-list.compact .player-item { padding: 3px 6px; font-size: 0.74rem; }
+  .compact-chat { min-height: 95px; padding: 6px; gap: 4px; }
+  .compact-chat .chat-messages { min-height: 44px; max-height: 110px; padding: 5px; }
   .xox-board { padding: 10px !important; border-width: 4px !important; border-bottom-width: 7px !important; }
 }
 

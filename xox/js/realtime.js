@@ -497,19 +497,8 @@
     const { data: room } = await sb.from("xox_rooms").select("max_players, status").eq("id", roomId).single();
     if (!room || room.status !== "waiting") throw new Error("Oyun başladıktan sonra takım değiştirilemez.");
 
-    if (team === "blue" || team === "red") {
-      const { data: teamMembers } = await sb
-        .from("xox_players")
-        .select("id")
-        .eq("room_id", roomId)
-        .eq("team", team)
-        .neq("status", "left");
-      const cap = room.max_players / 2;
-      if ((teamMembers || []).length >= cap && !(teamMembers || []).some((m) => m.id === playerId)) {
-        throw new Error(`${team === "blue" ? "Mavi" : "Kırmızı"} takım dolu (maksimum ${cap} kişi).`);
-      }
-    }
-
+    // Bekleme lobisinde eş değişimi kolay olsun diye takım geçişi serbesttir;
+    // kesin eşitlik (her takımda max_players / 2 kişi) oyun başlatılırken kontrol edilir.
     const { error } = await sb
       .from("xox_players")
       .update({ team, status: team === "spectator" ? "spectating" : "active" })
@@ -619,10 +608,13 @@
     await sb.from("xox_matches").delete().eq("room_id", roomId);
 
     if (room.mode === "team") {
+      const half = room.max_players / 2;
       const blues = list.filter((p) => p.team === "blue" && p.status !== "spectating");
       const reds = list.filter((p) => p.team === "red" && p.status !== "spectating");
-      if (blues.length === 0 || reds.length === 0) {
-        throw new Error("Başlamak için hem Mavi hem Kırmızı takımda en az 1 oyuncu olmalıdır.");
+      if (blues.length !== half || reds.length !== half) {
+        throw new Error(
+          `Başlamak için her takımda tam ${half} kişi olmalıdır (Mavi: ${blues.length}/${half}, Kırmızı: ${reds.length}/${half}).`
+        );
       }
 
       const emptyBoard = root.XoxEngine.createEmptyBoard(room.board_size);

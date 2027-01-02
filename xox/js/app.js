@@ -709,15 +709,30 @@
       const half = room.max_players / 2;
       const blues = players.filter((p) => p.team === "blue");
       const reds = players.filter((p) => p.team === "red");
+      const isBalanced = blues.length === half && reds.length === half;
 
-      $("blueCapText").textContent = `${blues.length} / ${half}`;
-      $("redCapText").textContent = `${reds.length} / ${half}`;
-      $("joinBlueBtn").disabled = Boolean(me && me.team === "blue") || blues.length >= half;
-      $("joinRedBtn").disabled = Boolean(me && me.team === "red") || reds.length >= half;
+      const blueCapEl = $("blueCapText");
+      const redCapEl = $("redCapText");
+      blueCapEl.textContent = `${blues.length} / ${half}`;
+      redCapEl.textContent = `${reds.length} / ${half}`;
+      blueCapEl.className = `team-cap ${blues.length > half ? "over" : blues.length === half ? "ready" : ""}`;
+      redCapEl.className = `team-cap ${reds.length > half ? "over" : reds.length === half ? "ready" : ""}`;
+
+      // Eş değişimi rahat yapılsın diye lobide her takıma geçiş serbest!
+      $("joinBlueBtn").disabled = Boolean(me && me.team === "blue");
+      $("joinRedBtn").disabled = Boolean(me && me.team === "red");
+
+      const noticeEl = $("teamBalanceNotice");
+      if (noticeEl) {
+        noticeEl.classList.toggle("ready", isBalanced);
+        noticeEl.textContent = isBalanced
+          ? `✅ Takımlar dengeli (${half}v${half}) — Oyun başlamaya hazır!`
+          : `⚠️ Başlamak için her takımda tam ${half} kişi olmalı (Mavi: ${blues.length}/${half}, Kırmızı: ${reds.length}/${half})`;
+      }
 
       $("bluePlayersList").innerHTML = renderLobbyPlayerItems(blues, me, isHost);
       $("redPlayersList").innerHTML = renderLobbyPlayerItems(reds, me, isHost);
-      $("startTeamGameBtn").disabled = blues.length === 0 || reds.length === 0;
+      $("startTeamGameBtn").disabled = !isBalanced;
     }
 
     if (room.mode === "tournament") {

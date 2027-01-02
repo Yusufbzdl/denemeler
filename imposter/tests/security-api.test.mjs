@@ -132,6 +132,23 @@ test("Uçtan uca oyun akışı: oda kur, 3 kişi katıl, rol izolasyonu, anti-sp
     const pubRoom = await restSelect("imposter_rooms", `?id=eq.${roomId}&select=status,revealed_person_id`);
     assert.equal(pubRoom.ok, true);
     assert.equal(pubRoom.data[0].revealed_person_id, null, "Oyun sürerken gizli kişi açık tabloda görünmemeli!");
+
+    // 9. Kurucu rol ekranını erken geçsin -> clues fazı başlasın
+    const skipRes = await rpc("imposter_skip_reveal", { p_room_id: roomId, p_client_token: t1 });
+    assert.equal(skipRes.ok, true);
+
+    // 10. Imposter canlı "Tahmin Et" ile doğru ismi bilirse ANINDA kazanmalı!
+    const impIndex = roles.findIndex((r) => r.role === "imposter");
+    const impToken = [t1, t2, t3][impIndex];
+    const guessRes = await rpc("imposter_guess_person", {
+      p_room_id: roomId,
+      p_client_token: impToken,
+      p_guess_person_id: "baris-manco",
+      p_guess_text: "Barış Manço",
+    });
+    assert.equal(guessRes.ok, true, JSON.stringify(guessRes.data));
+    assert.equal(guessRes.data.correct, true);
+    assert.equal(guessRes.data.winner, "imposters");
   } finally {
     // 9. Tüm test oyuncularını odadan çıkar (otomatik kurucu devri + oda kapanışı)
     await rpc("imposter_leave_room", { p_room_id: roomId, p_client_token: t1 });

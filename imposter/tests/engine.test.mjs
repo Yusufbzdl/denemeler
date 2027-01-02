@@ -21,9 +21,10 @@ test("Argo/küfür filtresi: temiz Türkçe kelimelerde yanlış pozitif üretme
   }
 });
 
-test("Kişi kartı havuzu: en az 70 benzersiz kişi, eksiksiz özellikler ve SVG yedek üretimi", () => {
+test("Kişi kartı havuzu: en az 130 benzersiz kişi, 10 kategori, eksiksiz özellikler ve SVG yedek üretimi", () => {
   const all = People.getAllPeople();
-  assert.ok(all.length >= 70, `Beklenen >= 70, bulunan: ${all.length}`);
+  assert.ok(all.length >= 130, `Beklenen >= 130, bulunan: ${all.length}`);
+  assert.equal(People.getAllCategories().length, 10, "10 kategori olmalı (Tümü dahil)");
 
   const ids = new Set();
   for (const p of all) {

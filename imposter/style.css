@@ -1,11 +1,11 @@
 /* ==========================================================================
-   Kim Bu? — Imposter | Tasarım Sistemi & Yatay Masa Düzeni
+   Kim Bu? — Imposter | Dikey Öncelikli Ferah Tasarım & Küçülüp Büyüyen Sohbet
    ========================================================================== */
 :root,
 [data-theme="dark"] {
   --bg: #0b1020;
   --bg-elev: #121933;
-  --bg-card: rgba(20, 28, 54, 0.92);
+  --bg-card: rgba(20, 28, 54, 0.94);
   --bg-soft: rgba(255, 255, 255, 0.05);
   --border: rgba(148, 163, 184, 0.18);
   --text: #f1f5f9;
@@ -47,7 +47,7 @@
 
 html,
 body {
-  height: 100%;
+  min-height: 100%;
   font-family: "Inter", system-ui, -apple-system, Segoe UI, sans-serif;
   background: radial-gradient(circle at 12% 10%, rgba(99, 102, 241, 0.18), transparent 42%),
               radial-gradient(circle at 88% 85%, rgba(245, 158, 11, 0.14), transparent 45%),
@@ -69,41 +69,24 @@ body {
   width: 100%;
 }
 
+.span-2 {
+  grid-column: 1 / -1;
+}
+
 .muted-small {
   color: var(--text-muted);
   font-size: 0.82rem;
 }
 
-/* ==================== APP ROOT & FORCE LANDSCAPE ==================== */
+/* ==================== APP ROOT ==================== */
 .app-root {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  max-width: 1440px;
+  max-width: 1380px;
   margin: 0 auto;
-  padding: 10px 14px 16px;
-  gap: 10px;
-}
-
-body.force-landscape {
-  overflow: hidden;
-  width: 100vw;
-  height: 100dvh;
-}
-
-body.force-landscape .app-root {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  width: var(--land-w, 100dvh);
-  height: var(--land-h, 100vw);
-  max-width: none;
-  min-height: 0;
-  transform: translate(-50%, -50%) rotate(90deg);
-  transform-origin: center center;
-  padding: 6px 10px;
-  gap: 6px;
-  overflow: hidden;
+  padding: 10px 14px 28px;
+  gap: 12px;
 }
 
 /* ==================== TOPBAR ==================== */
@@ -124,7 +107,7 @@ body.force-landscape .app-root {
 .topbar-right {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
 }
 
 .brand {
@@ -142,10 +125,11 @@ body.force-landscape .app-root {
   font-size: 1.35rem;
   background: linear-gradient(135deg, var(--accent-2), var(--accent));
   box-shadow: 0 4px 14px var(--accent-glow);
+  flex-shrink: 0;
 }
 
 .brand-title {
-  font-size: 1.08rem;
+  font-size: 1.06rem;
   font-weight: 800;
   line-height: 1.1;
 }
@@ -184,23 +168,20 @@ select {
 
 .btn-chip {
   height: 36px;
-  padding: 0 12px;
+  padding: 0 11px;
   border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--bg-soft);
   cursor: pointer;
-  font-size: 0.84rem;
+  font-size: 0.83rem;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  transition: background 0.15s, border-color 0.15s;
 }
 
-.btn-chip:hover,
-.btn-chip.active {
-  background: rgba(99, 102, 241, 0.22);
-  border-color: var(--accent-2);
+.btn-chip:hover {
+  background: rgba(99, 102, 241, 0.2);
 }
 
 .btn-primary {
@@ -213,6 +194,7 @@ select {
   color: #fff;
   background: linear-gradient(135deg, var(--accent-2), #7c3aed);
   transition: transform 0.14s, filter 0.15s;
+  white-space: nowrap;
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -233,9 +215,9 @@ select {
 .btn-secondary {
   border: 1px solid var(--border);
   border-radius: 11px;
-  padding: 9px 14px;
+  padding: 8px 13px;
   font-weight: 600;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   cursor: pointer;
   background: var(--bg-soft);
 }
@@ -271,11 +253,6 @@ select {
   color: var(--danger);
 }
 
-.btn-secret {
-  border-color: rgba(245, 158, 11, 0.5);
-  color: var(--accent);
-}
-
 input[type="text"],
 input[type="password"],
 select {
@@ -284,7 +261,7 @@ select {
   border-radius: 11px;
   border: 1px solid var(--border);
   background: var(--bg-elev);
-  font-size: 0.9rem;
+  font-size: 0.92rem;
   outline: none;
   transition: border-color 0.15s;
 }
@@ -294,23 +271,11 @@ select:focus {
   border-color: var(--accent-2);
 }
 
-.rotate-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 7px 12px;
-  border-radius: 12px;
-  background: rgba(99, 102, 241, 0.18);
-  border: 1px solid rgba(99, 102, 241, 0.4);
-  font-size: 0.8rem;
-}
-
 /* ==================== TOAST ==================== */
 .toast-container {
   position: fixed;
   top: 72px;
-  right: 16px;
+  right: 14px;
   z-index: 9999;
   display: flex;
   flex-direction: column;
@@ -333,13 +298,13 @@ select:focus {
 
 .toast.error {
   border-color: var(--danger);
-  background: rgba(127, 29, 29, 0.95);
+  background: rgba(127, 29, 29, 0.96);
   color: #fecaca;
 }
 
 .toast.success {
   border-color: var(--villager);
-  background: rgba(6, 78, 59, 0.95);
+  background: rgba(6, 78, 59, 0.96);
   color: #d1fae5;
 }
 
@@ -359,16 +324,16 @@ select:focus {
   background: linear-gradient(135deg, rgba(99, 102, 241, 0.18), rgba(245, 158, 11, 0.12)), var(--bg-card);
   border: 1px solid var(--border);
   border-radius: 20px;
-  padding: 20px;
+  padding: 18px;
   box-shadow: var(--shadow);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 
 .pill-tag {
   display: inline-block;
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   font-weight: 700;
   padding: 4px 10px;
   border-radius: 999px;
@@ -379,7 +344,7 @@ select:focus {
 }
 
 .hero-text h2 {
-  font-size: clamp(1.3rem, 2.5vw, 1.85rem);
+  font-size: clamp(1.25rem, 2.6vw, 1.8rem);
   font-weight: 900;
   line-height: 1.2;
   margin-bottom: 6px;
@@ -387,7 +352,7 @@ select:focus {
 
 .hero-text p {
   color: var(--text-muted);
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   max-width: 780px;
   line-height: 1.5;
 }
@@ -400,12 +365,12 @@ select:focus {
 }
 
 .avatar-picker-btn {
-  width: 52px;
-  height: 52px;
+  width: 50px;
+  height: 50px;
   border-radius: 14px;
   border: 2px solid var(--border);
   background: var(--bg-elev);
-  font-size: 1.8rem;
+  font-size: 1.75rem;
   cursor: pointer;
   display: grid;
   place-items: center;
@@ -414,7 +379,7 @@ select:focus {
 
 .identity-input-wrap {
   flex: 1;
-  min-width: 190px;
+  min-width: 180px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -441,17 +406,17 @@ select:focus {
 
 .tab-btn {
   flex: 1;
-  padding: 10px 12px;
+  padding: 10px 10px;
   border-radius: 12px;
   border: 1px solid var(--border);
   background: var(--bg-card);
   font-weight: 700;
-  font-size: 0.86rem;
+  font-size: 0.84rem;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .tab-btn.active {
@@ -464,14 +429,14 @@ select:focus {
   padding: 1px 7px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.22);
-  font-size: 0.75rem;
+  font-size: 0.74rem;
 }
 
 .panel-card {
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 16px;
+  padding: 15px;
   box-shadow: var(--shadow);
 }
 
@@ -484,14 +449,17 @@ select:focus {
 }
 
 .panel-header-row h3 {
-  font-size: 0.96rem;
+  font-size: 0.95rem;
   font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 11px;
+  gap: 10px;
   margin-bottom: 14px;
 }
 
@@ -578,15 +546,52 @@ select:focus {
   color: var(--text-muted);
 }
 
-/* SOHBET */
-.lobby-chat-card {
+/* ==================== KÜÇÜLÜP BÜYÜYEBİLEN SOHBET ==================== */
+.chat-widget {
   display: flex;
   flex-direction: column;
-  height: 495px;
+  transition: all 0.2s ease;
+}
+
+.chat-widget.is-collapsed .chat-collapsible-body {
+  display: none !important;
+}
+
+.chat-widget.is-collapsed .chat-header-bar {
+  margin-bottom: 0;
+}
+
+.lobby-chat-card {
+  height: 510px;
+}
+
+.lobby-chat-card.is-collapsed {
+  height: auto;
+}
+
+.chat-collapsible-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.unread-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 800;
 }
 
 .chat-policy-note {
-  font-size: 0.72rem;
+  font-size: 0.71rem;
   color: var(--text-muted);
   margin-top: 2px;
 }
@@ -601,7 +606,13 @@ select:focus {
   border-radius: 12px;
   background: var(--bg-soft);
   margin-bottom: 10px;
-  min-height: 140px;
+  min-height: 150px;
+  max-height: 360px;
+}
+
+.chat-widget.is-expanded .chat-messages {
+  min-height: 340px;
+  max-height: 62dvh;
 }
 
 .chat-msg {
@@ -618,7 +629,6 @@ select:focus {
   background: rgba(99, 102, 241, 0.14);
   border-color: rgba(99, 102, 241, 0.35);
   font-size: 0.79rem;
-  color: var(--text);
 }
 
 .chat-msg.ghost {
@@ -632,7 +642,7 @@ select:focus {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   margin-bottom: 2px;
 }
 
@@ -669,16 +679,14 @@ select:focus {
   text-align: center;
   color: var(--text-muted);
   font-size: 0.84rem;
-  padding: 22px 10px;
+  padding: 20px 10px;
 }
 
-/* ==================== ROOM & GAME WORKSPACE ==================== */
+/* ==================== ROOM & GAME WORKSPACE (DİKEY ÖNCELİKLİ) ==================== */
 .view-room {
-  flex: 1;
-  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .room-strip {
@@ -687,11 +695,10 @@ select:focus {
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
-  padding: 8px 12px;
+  padding: 9px 12px;
   border-radius: 14px;
   background: var(--bg-card);
   border: 1px solid var(--border);
-  flex-shrink: 0;
 }
 
 .room-strip-left,
@@ -720,6 +727,15 @@ select:focus {
   font-weight: 700;
 }
 
+.alive-pill {
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
 .timer-pill {
   padding: 5px 10px;
   border-radius: 9px;
@@ -731,19 +747,22 @@ select:focus {
 }
 
 .room-workspace {
-  flex: 1;
-  min-height: 0;
   display: grid;
   grid-template-columns: 1.75fr 1fr;
-  gap: 10px;
+  gap: 12px;
+  align-items: start;
 }
 
 .table-stage {
-  min-height: 0;
-  overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
+}
+
+.stage-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .room-chat-panel {
@@ -751,17 +770,16 @@ select:focus {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 12px;
-  display: flex;
-  flex-direction: column;
-  min-height: 360px;
-  max-height: calc(100dvh - 150px);
+  box-shadow: var(--shadow);
+  position: sticky;
+  top: 12px;
 }
 
 /* LOBBY STAGE */
 .lobby-stage-grid {
   display: grid;
   grid-template-columns: 1.15fr 1fr;
-  gap: 10px;
+  gap: 12px;
 }
 
 .lobby-players-panel,
@@ -814,7 +832,7 @@ select:focus {
 }
 
 .player-sub-badge {
-  font-size: 0.7rem;
+  font-size: 0.71rem;
   color: var(--text-muted);
 }
 
@@ -853,23 +871,37 @@ select:focus {
   border: 1px solid var(--border);
 }
 
-/* ==================== GİZLİ KİŞİ KARTI (KÖYLÜ / IMPOSTER) ==================== */
+/* ==================== ELEME BANNERI ==================== */
+.elim-banner {
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1.5px solid rgba(245, 158, 11, 0.45);
+  font-size: 0.88rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* ==================== GİZLİ KİŞİ KARTI ==================== */
 .secret-card {
   background: var(--bg-card);
   border: 1.5px solid var(--border);
   border-radius: var(--radius);
-  padding: 12px 14px;
+  padding: 13px 15px;
   box-shadow: var(--shadow);
 }
 
 .secret-card.role-villager {
   border-color: rgba(16, 185, 129, 0.55);
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(15, 23, 42, 0.88));
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(15, 23, 42, 0.9));
 }
 
 .secret-card.role-imposter {
   border-color: rgba(239, 68, 68, 0.6);
-  background: linear-gradient(135deg, rgba(239, 68, 68, 0.18), rgba(15, 23, 42, 0.9));
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.18), rgba(15, 23, 42, 0.92));
 }
 
 [data-theme="light"] .secret-card.role-villager {
@@ -897,7 +929,7 @@ select:focus {
 }
 
 .secret-card-body.is-masked {
-  filter: blur(13px);
+  filter: blur(14px);
   user-select: none;
   pointer-events: none;
 }
@@ -913,7 +945,7 @@ select:focus {
   height: 96px;
   border-radius: 14px;
   overflow: hidden;
-  border: 2px solid rgba(255, 255, 255, 0.2);
+  border: 2px solid rgba(255, 255, 255, 0.22);
   flex-shrink: 0;
   background: #0f172a;
 }
@@ -944,7 +976,7 @@ select:focus {
 }
 
 .person-meta-line {
-  font-size: 0.79rem;
+  font-size: 0.8rem;
   color: var(--text-muted);
   margin-bottom: 6px;
 }
@@ -957,7 +989,7 @@ select:focus {
 }
 
 .trait-pill {
-  font-size: 0.73rem;
+  font-size: 0.74rem;
   font-weight: 700;
   padding: 3px 8px;
   border-radius: 999px;
@@ -967,10 +999,9 @@ select:focus {
 }
 
 .person-bio {
-  font-size: 0.8rem;
-  line-height: 1.42;
-  color: var(--text);
-  opacity: 0.92;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  opacity: 0.94;
 }
 
 .imposter-brief {
@@ -980,29 +1011,49 @@ select:focus {
 }
 
 .imposter-icon-box {
-  width: 78px;
-  height: 78px;
+  width: 74px;
+  height: 74px;
   border-radius: 16px;
   display: grid;
   place-items: center;
-  font-size: 2.4rem;
+  font-size: 2.2rem;
   background: rgba(239, 68, 68, 0.2);
   border: 1.5px solid rgba(239, 68, 68, 0.5);
   flex-shrink: 0;
 }
 
-/* ==================== ACTION BANNER ==================== */
+/* ==================== ACTION, CLUE COMPOSER & IMPOSTER GUESS ==================== */
 .action-banner {
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 12px 14px;
+  padding: 13px 15px;
+}
+
+.clue-composer {
+  border-color: rgba(245, 158, 11, 0.65);
+  box-shadow: 0 0 0 2px var(--accent-glow);
+}
+
+.imposter-guess-card {
+  border-color: rgba(239, 68, 68, 0.55);
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.12), var(--bg-card));
+}
+
+.spoiler-warn {
+  margin-top: 7px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: rgba(239, 68, 68, 0.18);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  color: #fca5a5;
+  font-size: 0.78rem;
+  font-weight: 700;
 }
 
 .clue-form-row {
   display: flex;
   gap: 8px;
-  margin-top: 8px;
 }
 
 .clue-form-row input {
@@ -1017,13 +1068,13 @@ select:focus {
 }
 
 .vote-btn {
-  padding: 8px 12px;
+  padding: 9px 13px;
   border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--bg-soft);
   cursor: pointer;
   font-weight: 700;
-  font-size: 0.84rem;
+  font-size: 0.85rem;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1059,24 +1110,23 @@ select:focus {
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 12px;
+  padding: 13px;
 }
 
 .table-players-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
-  gap: 9px;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 10px;
 }
 
 .seat-card {
-  padding: 10px;
+  padding: 11px;
   border-radius: 13px;
   border: 1.5px solid var(--border);
   background: var(--bg-soft);
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  transition: border-color 0.15s, transform 0.15s;
+  gap: 7px;
 }
 
 .seat-card.active-turn {
@@ -1086,7 +1136,7 @@ select:focus {
 
 .seat-card.eliminated {
   opacity: 0.56;
-  filter: grayscale(0.5);
+  filter: grayscale(0.45);
 }
 
 .seat-head {
@@ -1099,23 +1149,23 @@ select:focus {
 .seat-clues {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
 }
 
 .clue-bubble {
-  padding: 5px 8px;
-  border-radius: 8px;
+  padding: 6px 9px;
+  border-radius: 9px;
   background: var(--bg-elev);
   border: 1px solid var(--border);
-  font-size: 0.8rem;
-  line-height: 1.3;
+  font-size: 0.82rem;
+  line-height: 1.35;
 }
 
 .clue-bubble .clue-round-tag {
-  font-size: 0.68rem;
+  font-size: 0.69rem;
   color: var(--accent);
   font-weight: 800;
-  margin-right: 4px;
+  margin-right: 5px;
 }
 
 /* ==================== MODALS ==================== */
@@ -1125,7 +1175,7 @@ select:focus {
   z-index: 5000;
   display: grid;
   place-items: center;
-  padding: 16px;
+  padding: 14px;
 }
 
 .modal-backdrop {
@@ -1297,7 +1347,7 @@ select:focus {
   line-height: 1.45;
 }
 
-/* ==================== RESPONSIVE & YATAY KOMPAKT DÜZEN ==================== */
+/* ==================== RESPONSIVE (DİKEY MOBİL ÖNCELİKLİ) ==================== */
 @media (max-width: 960px) {
   .home-grid,
   .room-workspace,
@@ -1306,62 +1356,15 @@ select:focus {
   }
 
   .room-chat-panel {
-    max-height: 300px;
+    position: static;
   }
-}
-
-/* Doğal veya zorlanmış Yatay Mobil Düzen: Geniş iki sütunlu masa */
-body.force-landscape .topbar,
-@media (max-height: 520px) and (orientation: landscape) {
-  .topbar {
-    padding: 4px 8px;
-  }
-  .brand-sub {
-    display: none;
-  }
-  .room-strip {
-    padding: 4px 8px;
-  }
-  .room-workspace {
-    grid-template-columns: 1.9fr 1fr !important;
-    gap: 6px;
-  }
-  .room-chat-panel {
-    min-height: 0 !important;
-    max-height: none !important;
-    height: 100%;
-    padding: 8px;
-  }
-  .person-photo-wrap {
-    width: 68px;
-    height: 68px;
-  }
-  .person-name {
-    font-size: 0.98rem;
-  }
-  .person-bio {
-    font-size: 0.74rem;
-  }
-}
-
-body.force-landscape .room-workspace {
-  grid-template-columns: 1.9fr 1fr !important;
-  gap: 6px;
-}
-
-body.force-landscape .room-chat-panel {
-  min-height: 0 !important;
-  max-height: none !important;
-  height: 100%;
-  padding: 8px;
-}
-
-body.force-landscape .person-photo-wrap {
-  width: 64px;
-  height: 64px;
 }
 
 @media (max-width: 600px) {
+  .app-root {
+    padding: 8px 10px 24px;
+    gap: 10px;
+  }
   .form-grid,
   .stats-grid {
     grid-template-columns: 1fr 1fr;
@@ -1381,5 +1384,8 @@ body.force-landscape .person-photo-wrap {
   }
   .brand-sub {
     display: none;
+  }
+  .clue-form-row {
+    flex-direction: column;
   }
 }

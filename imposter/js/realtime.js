@@ -276,12 +276,60 @@
   }
 
   async function submitLastChance(roomId, personId, guessText) {
-    return rpc("imposter_submit_last_chance", {
+    return rpc("imposter_guess_person", {
       p_room_id: roomId,
       p_client_token: getClientToken(),
       p_guess_person_id: personId || null,
       p_guess_text: guessText || null,
     });
+  }
+
+  async function guessPerson(roomId, personId, guessText) {
+    return rpc("imposter_guess_person", {
+      p_room_id: roomId,
+      p_client_token: getClientToken(),
+      p_guess_person_id: personId || null,
+      p_guess_text: guessText || null,
+    });
+  }
+
+  async function skipReveal(roomId) {
+    return rpc("imposter_skip_reveal", {
+      p_room_id: roomId,
+      p_client_token: getClientToken(),
+    });
+  }
+
+  async function addBot(roomId, botName, botAvatar) {
+    return rpc("imposter_add_bot", {
+      p_room_id: roomId,
+      p_client_token: getClientToken(),
+      p_bot_name: botName,
+      p_bot_avatar: botAvatar || "🤖",
+    });
+  }
+
+  async function runBotTurn(roomId, villagerClues, imposterClues) {
+    return rpc("imposter_run_bot_turn", {
+      p_room_id: roomId,
+      p_client_token: getClientToken(),
+      p_villager_clues: villagerClues || null,
+      p_imposter_clues: imposterClues || null,
+    });
+  }
+
+  async function getServerOffsetMs() {
+    try {
+      const t0 = Date.now();
+      const serverIso = await rpc("imposter_get_server_time", {});
+      const t1 = Date.now();
+      const serverMs = new Date(serverIso).getTime();
+      if (!Number.isFinite(serverMs)) return 0;
+      const clientMid = Math.round((t0 + t1) / 2);
+      return serverMs - clientMid;
+    } catch (_) {
+      return 0;
+    }
   }
 
   async function advancePhase(roomId) {
@@ -427,6 +475,11 @@
     submitClue,
     castVote,
     submitLastChance,
+    guessPerson,
+    skipReveal,
+    addBot,
+    runBotTurn,
+    getServerOffsetMs,
     advancePhase,
     returnToLobby,
     sendMessage,

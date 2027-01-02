@@ -11,12 +11,11 @@ Herkese ortak bir ünlü, sanatçı, sporcu veya tarihi kişi verilir; **Köylü
 👉 **[Kim Bu? — Imposter Oyna](https://yusufbzdl.github.io/denemeler/imposter/)**
 
 ### Öne Çıkan Özellikler
-- **⚡ Hızlı Eşleşme, Açık Lobiler & Özel Odalar:** Tek tıkla herkese açık lobiye katıl ya da şifreli/şifresiz arkadaş odası kurup 6 haneli kod / WhatsApp linkiyle davet et.
+- **⚡ Hızlı Eşleşme, Açık Lobiler, Özel Odalar & Bot Desteği:** Tek tıkla herkese açık lobiye katıl, şifreli/şifresiz arkadaş odası kur veya eksik koltuklara tek tıkla akıllı bot ekle.
 - **👑 Kişi Sayısına Göre Kurucu Kontrollü Imposter:** 3–16 kişilik odalarda lobi kurucusu dengeli sınırlar içinde 1–4 Imposter, kategori, ipucu turu ve süreleri seçer.
-- **🃏 72 Kişilik Zengin Kart Havuzu & Göz Koruması:** Köylülere rastgele seçilen kişinin gerçek portre fotoğrafı (yedek SVG destekli), mesleği, yaşı/dönemi, 4 ikonik özelliği ve kısa biyografisi gösterilir; yanındaki görmesin diye tek tıkla gizlenebilir.
-- **🔐 Gerçek Sunucu Rol İzolasyonu & Anti-Spoiler:** Gizli kişi bilgisi `SECURITY DEFINER` RPC ile yalnızca köylülere iletilir; Imposter ağ trafiğinden kişiyi göremez. İpucunda kişinin adını doğrudan yazmak engellenir; son Imposter yakalanırsa **Son Şans** tahmini yapabilir.
-- **🔄 Otomatik Yatay Masa Modu:** Mobilde oyun başlayınca otomatik yatay düzene geçer; üst bardan tek tıkla Yatay/Dikey geçiş yapılabilir.
-- **🛡️ Argo Korumalı Sohbet, 1 Saatlik Temizlik & Profil:** Genel lobi, oda içi ve elenenler için hayalet sohbeti; 1 saatte otomatik temizlik, avatarlı oyuncu profili, istatistikler ve başarımlar.
+- **🃏 10 Kategori & 134 Kişilik Zengin Kart Havuzu:** Türk Müziği, Sinema/Sahne, Futbol & Spor, Bilim & Mucitler, Tarih & Liderler, Dünya Yıldızları, Edebiyat & Sanat, İnternet & Popüler Kültür ve Efsane Kurgu Karakterleri — fotoğraf + 4 özellik + kısa biyografi ve Göz Koruması.
+- **🎯 Imposter Canlı "Tahmin Et" & Sunucu Rol İzolasyonu:** Imposter oyun sürerken istediği an (veya Son Şans'ta) gizli ismi tahmin edip doğru bilirse anında kazanabilir; yanlış bilirse deşifre olur. Gizli kişi `SECURITY DEFINER` RPC ile korunur ve ipucunda isim yazmak engellenir.
+- **📱 Dikey Öncelikli Ferah Arayüz & Küçülüp Büyüyen Sohbet:** Mobilde dikeyde karışmadan rahatça oynanır; genel lobi ve oda sohbeti okunmamış rozetiyle tek tıkla küçültülüp büyütülebilir, argo korumalıdır ve her 1 saatte otomatik temizlenir.
 
 ---
 

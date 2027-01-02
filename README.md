@@ -4,6 +4,20 @@ Tarayıcıdan doğrudan oynanabilen ve kullanılabilen ücretsiz web uygulamalar
 
 ---
 
+## ❌⭕ XOX Arena (1v1 Hızlı Eşleşme, Takım Savaşı & Turnuva)
+
+Tek başına **⚡ Hızlı 1v1 Eşleşme** veya **🤖 Yapay Zekâ** ile oyna; arkadaşlarınla **🔵🔴 Mavi vs Kırmızı Takım Lobisi** (2'nin katları) veya **🏆 4 / 8 / 16 Kişilik Eleme Turnuvası** kur!
+
+👉 **[XOX Arena Oyna](https://yusufbzdl.github.io/denemeler/xox/)**
+
+### Öne Çıkan Özellikler
+- **⚡ Hızlı Eşleşme (1v1 Online) & Tek Oyunculu Bot:** Tek tıkla online rakip bul, beklemek istemezsen tek tıkla Çaylak / Orta / Yenilmez bota karşı hemen başla.
+- **🔵🔴 Takım Savaşı Lobisi (2'nin Katları):** 2, 4, 6, 8, 10, 12 veya 16 kişilik lobi kur; oyuncular Mavi (`X`) ve Kırmızı (`O`) takımlara ayrılsın, `3×3`, `5×5`, `7×7` veya `9×9` tahtada bayrak yarışı düzeniyle yarışsın.
+- **🏆 Eleme Turnuvası (4 / 8 / 16 Kişi):** Otomatik eşleştirme ağacı (Bracket), beraberlikte ani ölüm tekrar maçı, elenen oyuncular için **👁️ Canlı İzle** veya **🚪 Lobiden Çık** seçimi ve eksik koltukları botla doldurma.
+- **♾️ Sonsuz 3-Taş Kuralı & Sunucu Güvenliği:** 3×3'te beraberliği bitiren Sonsuz 3-Taş modu, veritabanı seviyesinde (RPC) sıra/hamle hile koruması, hamle zamanlayıcısı, oda/takım sohbeti, açık/koyu tema ve WhatsApp davet paylaşımı.
+
+---
+
 ## 🎱 Canlı Tombala (Çok Oyunculu)
 
 Arkadaşlarınla **6 haneli oda kodu**, **şifreli özel oda** veya **⚡ Hızlı Oyun** ile telefon ve bilgisayardan gerçek zamanlı tombala oyna!

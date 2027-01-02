@@ -693,13 +693,23 @@ input[type="text"]:focus,
   border: 1px solid var(--border);
 }
 
-.board-lines-svg {
+.board-grid-svg {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
   z-index: 4;
+  display: none;
+}
+
+.board-lines-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 5;
 }
 
 .score-line {
@@ -1581,85 +1591,92 @@ body.force-landscape .compact-chat .chat-messages {
    TEMALAR (Her zaman temel .xox-board ve .xox-cell kurallarından SONRA!)
    ===================================================================== */
 
-/* 1. YEŞİL KARA TAHTA & TEBEŞİR (VARSAYILAN) */
+/* 1. YEŞİL KARA TAHTA & TEBEŞİR (GERÇEK TEBEŞİR KONSEPTİ — VARSAYILAN) */
 [data-theme="chalk"] {
-  --bg: #153121;
-  --bg-elev: rgba(16, 40, 26, 0.94);
-  --bg-card: rgba(20, 49, 33, 0.88);
-  --border: rgba(248, 250, 252, 0.22);
+  --bg: #173825;
+  --bg-elev: rgba(17, 43, 28, 0.94);
+  --bg-card: rgba(21, 52, 34, 0.88);
+  --border: rgba(248, 250, 252, 0.25);
   --text: #f8fafc;
-  --muted: #b7d3c2;
+  --muted: #c2dccb;
   --blue: #7dd3fc;
   --blue-strong: #0284c7;
-  --blue-glow: rgba(125, 211, 252, 0.45);
+  --blue-glow: rgba(125, 211, 252, 0.48);
   --red: #fda4af;
   --red-strong: #e11d48;
-  --red-glow: rgba(253, 164, 175, 0.45);
+  --red-glow: rgba(253, 164, 175, 0.48);
   --gold: #fde047;
   --gold-strong: #ca8a04;
   --green: #86efac;
   --cell-bg: rgba(15, 38, 25, 0.65);
   --cell-hover: rgba(255, 255, 255, 0.1);
-  --shadow: 0 18px 42px rgba(4, 16, 10, 0.55);
+  --shadow: 0 18px 42px rgba(4, 16, 10, 0.58);
 }
 
 [data-theme="chalk"] body {
   background:
-    radial-gradient(circle at 20% 20%, rgba(255, 255, 255, 0.08), transparent 42%),
-    radial-gradient(circle at 78% 72%, rgba(255, 255, 255, 0.05), transparent 48%),
-    linear-gradient(155deg, #1d4930 0%, #143523 55%, #0e2619 100%);
+    radial-gradient(ellipse at 25% 20%, rgba(255, 255, 255, 0.09), transparent 45%),
+    radial-gradient(ellipse at 75% 75%, rgba(255, 255, 255, 0.06), transparent 50%),
+    radial-gradient(circle at 50% 50%, #245739 0%, #173b26 60%, #0f291a 100%);
 }
-[data-theme="chalk"] .bg-orb { opacity: 0.06; }
+[data-theme="chalk"] .bg-orb { display: none; }
+
+[data-theme="chalk"] .board-grid-svg {
+  display: block;
+}
+[data-theme="chalk"] .chalk-grid-line {
+  stroke: rgba(248, 250, 252, 0.88);
+  stroke-linecap: round;
+  filter: url(#chalkGridFilter);
+}
 
 [data-theme="chalk"] .xox-board {
+  position: relative;
+  z-index: 3;
   gap: 0;
-  padding: 18px;
+  padding: 20px;
   border-radius: 14px;
   background:
-    radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.1), transparent 52%),
-    radial-gradient(circle at 70% 75%, rgba(0, 0, 0, 0.22), transparent 60%),
-    linear-gradient(145deg, #215437 0%, #173d27 60%, #112e1d 100%);
-  border: 6px solid #7c4a21;
-  border-bottom: 10px solid #5c3314;
-  box-shadow: inset 0 0 32px rgba(0, 0, 0, 0.5), 0 14px 32px rgba(0, 0, 0, 0.45);
+    radial-gradient(circle at 28% 24%, rgba(255, 255, 255, 0.13), transparent 48%),
+    radial-gradient(circle at 72% 76%, rgba(255, 255, 255, 0.07), transparent 45%),
+    radial-gradient(circle at 50% 50%, #285f3e 0%, #1b452c 65%, #133320 100%);
+  border: 7px solid #7c4a21;
+  border-bottom: 12px solid #5a3214;
+  box-shadow: inset 0 0 36px rgba(0, 0, 0, 0.48), 0 16px 36px rgba(0, 0, 0, 0.48);
 }
 
 [data-theme="chalk"] .xox-cell {
   border: none;
   border-radius: 0;
   background: transparent;
-  border-right: 3px solid rgba(255, 255, 255, 0.82);
-  border-bottom: 3px solid rgba(255, 255, 255, 0.82);
   font-family: "Patrick Hand", "Chalkboard SE", "Comic Sans MS", cursive;
-  font-size: clamp(1.3rem, calc(12.5rem / var(--board-size)), 4.4rem);
+  font-size: clamp(1.35rem, calc(13rem / var(--board-size)), 4.6rem);
 }
-[data-theme="chalk"] .xox-cell.no-right { border-right: none; }
-[data-theme="chalk"] .xox-cell.no-bottom { border-bottom: none; }
 [data-theme="chalk"] .xox-cell:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.82);
+  background: rgba(255, 255, 255, 0.09);
+  border-color: transparent;
   box-shadow: none;
 }
 [data-theme="chalk"] .xox-cell.cell-x .cell-glyph,
 [data-theme="chalk"] .xox-cell.cell-o .cell-glyph {
-  color: #f8fafc;
+  color: #ffffff;
   filter: url(#chalkStroke);
-  text-shadow: 0 0 8px rgba(255, 255, 255, 0.45), 1px 1px 0 rgba(255, 255, 255, 0.25);
+  text-shadow: 0 0 9px rgba(255, 255, 255, 0.5), 1px 1px 0 rgba(255, 255, 255, 0.3);
 }
 [data-theme="chalk"] .score-line.blue {
   stroke: #7dd3fc;
-  filter: drop-shadow(0 0 5px rgba(125, 211, 252, 0.8));
+  filter: url(#chalkGridFilter) drop-shadow(0 0 5px rgba(125, 211, 252, 0.8));
   opacity: 0.94;
 }
 [data-theme="chalk"] .score-line.red {
   stroke: #fda4af;
-  filter: drop-shadow(0 0 5px rgba(253, 164, 175, 0.8));
+  filter: url(#chalkGridFilter) drop-shadow(0 0 5px rgba(253, 164, 175, 0.8));
   opacity: 0.94;
 }
-[data-theme="chalk"] .xox-cell.cell-scored-blue { background: rgba(125, 211, 252, 0.15); }
-[data-theme="chalk"] .xox-cell.cell-scored-red { background: rgba(253, 164, 175, 0.15); }
+[data-theme="chalk"] .xox-cell.cell-scored-blue { background: rgba(125, 211, 252, 0.12); }
+[data-theme="chalk"] .xox-cell.cell-scored-red { background: rgba(253, 164, 175, 0.12); }
 [data-theme="chalk"] .xox-cell.cell-last-move {
-  box-shadow: inset 0 0 0 2px rgba(253, 224, 71, 0.8);
+  box-shadow: inset 0 0 0 2px rgba(253, 224, 71, 0.78);
 }
 
 /* 2. MİNİMAL SİYAH-BEYAZ IZGARA */

@@ -10,7 +10,7 @@
   const Profanity = window.XoxProfanity;
 
   const STATS_KEY = "xox_arena_profile_v2";
-  const THEME_KEY = "xox_arena_theme";
+  const THEME_KEY = "xox_arena_theme_v2";
   const RECONNECT_KEY = "xox_arena_last_room_v1";
   const TUTORIAL_SEEN_KEY = "xox_arena_tutorial_seen";
 
@@ -1002,8 +1002,49 @@
     redListEl.innerHTML = renderList(redPlayers);
   }
 
+  function drawChalkGrid(boardEl, n) {
+    if (!boardEl || !boardEl.parentElement) return;
+    const gridSvg = boardEl.parentElement.querySelector(".board-grid-svg");
+    if (!gridSvg) return;
+
+    const stageRect = boardEl.parentElement.getBoundingClientRect();
+    if (stageRect.width <= 0 || stageRect.height <= 0) return;
+
+    gridSvg.setAttribute("viewBox", `0 0 ${stageRect.width.toFixed(2)} ${stageRect.height.toFixed(2)}`);
+
+    const cellNodes = boardEl.children;
+    if (cellNodes.length < n * n) return;
+
+    const topLeft = cellNodes[0].getBoundingClientRect();
+    const botRight = cellNodes[n * n - 1].getBoundingClientRect();
+    const xStart = topLeft.left - stageRect.left + 4;
+    const xEnd = botRight.right - stageRect.left - 4;
+    const yStart = topLeft.top - stageRect.top + 4;
+    const yEnd = botRight.bottom - stageRect.top - 4;
+    const strokeW = Math.max(2.6, Math.min(4.6, topLeft.width * 0.055));
+
+    const lines = [];
+    for (let c = 1; c < n; c++) {
+      const r = cellNodes[c].getBoundingClientRect();
+      const x = r.left - stageRect.left;
+      lines.push(
+        `<line class="chalk-grid-line" x1="${x.toFixed(2)}" y1="${yStart.toFixed(2)}" x2="${x.toFixed(2)}" y2="${yEnd.toFixed(2)}" stroke-width="${strokeW.toFixed(2)}" />`
+      );
+    }
+    for (let row = 1; row < n; row++) {
+      const r = cellNodes[row * n].getBoundingClientRect();
+      const y = r.top - stageRect.top;
+      lines.push(
+        `<line class="chalk-grid-line" x1="${xStart.toFixed(2)}" y1="${y.toFixed(2)}" x2="${xEnd.toFixed(2)}" y2="${y.toFixed(2)}" stroke-width="${strokeW.toFixed(2)}" />`
+      );
+    }
+    gridSvg.innerHTML = lines.join("");
+  }
+
   function drawScoreLines(boardEl, svgEl, scoredLines) {
     if (!boardEl || !svgEl) return;
+    const n = Number(boardEl.style.getPropertyValue("--board-size")) || 5;
+    drawChalkGrid(boardEl, n);
     const lines = Array.isArray(scoredLines) ? scoredLines : [];
     const stageEl = boardEl.parentElement;
     if (!stageEl) return;

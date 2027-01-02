@@ -15,12 +15,16 @@
   <div class="bg-orb orb-red" aria-hidden="true"></div>
 
   <div class="app-shell">
-  <!-- Tebeşir dokusu için hafif SVG filtresi -->
+  <!-- Tebeşir dokusu için SVG filtreleri -->
   <svg width="0" height="0" style="position:absolute;pointer-events:none;" aria-hidden="true">
     <defs>
-      <filter id="chalkStroke" x="-5%" y="-5%" width="110%" height="110%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="2" result="noise" />
-        <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.8" xChannelSelector="R" yChannelSelector="G" />
+      <filter id="chalkStroke" x="-15%" y="-15%" width="130%" height="130%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" seed="2" result="noise" />
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.6" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+      <filter id="chalkGridFilter" filterUnits="userSpaceOnUse" x="0" y="0" width="600" height="600">
+        <feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="3" seed="7" result="noise" />
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.4" xChannelSelector="R" yChannelSelector="G" />
       </filter>
     </defs>
   </svg>
@@ -366,6 +370,7 @@
 
             <div class="board-wrap">
               <div class="board-stage">
+                <svg id="xoxBoardGrid" class="board-grid-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
                 <div id="xoxBoard" class="xox-board" style="--board-size: 5;"></div>
                 <svg id="xoxBoardLines" class="board-lines-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
                 <div id="onlineScorePop" class="score-pop hidden"></div>
@@ -454,6 +459,7 @@
         <div class="arena-center">
           <div class="board-wrap">
             <div class="board-stage">
+              <svg id="soloBoardGrid" class="board-grid-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
               <div id="soloBoard" class="xox-board" style="--board-size: 5;"></div>
               <svg id="soloBoardLines" class="board-lines-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
               <div id="soloScorePop" class="score-pop hidden"></div>
@@ -528,6 +534,7 @@
 
       <div class="tut-board-wrap">
         <div class="board-stage tut-stage">
+          <svg id="tutBoardGrid" class="board-grid-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
           <div id="tutBoard" class="xox-board" style="--board-size: 3;"></div>
           <svg id="tutBoardLines" class="board-lines-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
         </div>

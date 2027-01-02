@@ -211,6 +211,29 @@
     return false;
   }
 
+  async function tryNativeLandscapeLock(shouldLock) {
+    try {
+      const isMobile = Math.min(window.screen.width, window.screen.height) <= 900;
+      if (!isMobile) return;
+      if (shouldLock) {
+        // Android Chrome'da tam ekran + orientation lock hem ekranı hem sistem klavyesini gerçek yatay yapar!
+        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen().catch(() => {});
+        }
+        if (screen.orientation && typeof screen.orientation.lock === "function") {
+          await screen.orientation.lock("landscape").catch(() => {});
+        }
+      } else {
+        if (screen.orientation && typeof screen.orientation.unlock === "function") {
+          screen.orientation.unlock();
+        }
+        if (document.fullscreenElement && document.exitFullscreen) {
+          await document.exitFullscreen().catch(() => {});
+        }
+      }
+    } catch (_) {}
+  }
+
   function syncLandscapeMode(forceRedraw) {
     const inGame = isActiveGameScreen();
     document.body.classList.toggle("in-game", inGame);
@@ -220,8 +243,8 @@
     if (rotBtn) rotBtn.classList.toggle("hidden", !inGame);
 
     let shouldForce = false;
-    // Mesaj/isim yazarken telefon fiziksel dikse dik, yataysa yatay kalır (force-landscape geçici durur)
-    if (inGame && isMobileWidth && isPortraitViewport && !state.isTypingInput) {
+    // Oyun yataydayken mesaj yazarken de yatay kalır (dikeye zıplayıp bozmaz)
+    if (inGame && isMobileWidth && isPortraitViewport) {
       shouldForce = state.landscapeOverride === null ? true : Boolean(state.landscapeOverride);
     }
 
@@ -503,6 +526,7 @@
 
     if (nextView === "home") {
       state.landscapeOverride = null;
+      tryNativeLandscapeLock(false);
       RT.unsubscribeRoom();
       stopTimerLoop();
       state.roomId = null;
@@ -1442,6 +1466,7 @@
     $("soloBotLabel").textContent = `🤖 ${diffText}`;
 
     switchView("solo");
+    tryNativeLandscapeLock(true);
     renderSoloGame();
   }
 
@@ -1738,36 +1763,20 @@
     });
 
     const toggleRotateAll = () => {
-      const active = document.body.classList.contains("force-landscape");
+      const active = document.body.classList.contains("force-landscape") || Boolean(document.fullscreenElement);
       state.landscapeOverride = !active;
+      tryNativeLandscapeLock(!active);
       syncLandscapeMode(true);
     };
     $("rotateToggleBtn")?.addEventListener("click", toggleRotateAll);
     $("roomRotateBtn")?.addEventListener("click", toggleRotateAll);
     $("soloRotateBtn")?.addEventListener("click", toggleRotateAll);
 
-    if (window.visualViewport) {
-      window.visualViewport.addEventListener("resize", () => syncLandscapeMode(true));
-    }
-
-    // Mesaj/isim yazarken telefon dikse dik, yataysa yatay kalsın (klavye çakışmasını önler)
-    document.addEventListener("focusin", (e) => {
-      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) {
-        state.isTypingInput = true;
-        syncLandscapeMode(true);
-      }
-    });
-    document.addEventListener("focusout", (e) => {
-      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) {
-        setTimeout(() => {
-          const activeEl = document.activeElement;
-          const stillTyping = activeEl && (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA");
-          if (!stillTyping) {
-            state.isTypingInput = false;
-            syncLandscapeMode(true);
-          }
-        }, 120);
-      }
+    // Oyun başlatma butonlarına kullanıcı dokunuşuyla (user gesture) gerçek sistem yatay kilidi dene
+    ["startTeamGameBtn", "startTournamentBtn", "startQuickBotBtn", "quickMatchBtn"].forEach((id) => {
+      $(id)?.addEventListener("click", () => {
+        if (state.landscapeOverride !== false) tryNativeLandscapeLock(true);
+      });
     });
 
     window.addEventListener("resize", () => {

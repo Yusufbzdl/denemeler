@@ -43,12 +43,12 @@
       <!-- Oyuncu Kimliği -->
       <div class="hero-card glass">
         <div class="hero-left">
-          <h1>Klasik XOX, <span class="grad-text">Arena Seviyesinde</span></h1>
-          <p class="subtitle">Tek başına hızlı 1v1 eşleş, bota karşı antrenman yap, Mavi–Kırmızı takım savaşı kur ya da 16 kişilik eleme turnuvasında şampiyon ol!</p>
+          <h1><span class="grad-text">XOX Arena</span></h1>
+          <p class="subtitle">X-O-X yap, puan topla, ekstra hamle kazan!</p>
         </div>
         <div class="player-name-box">
           <label for="playerNameInput">Oyuncu Adın</label>
-          <input id="playerNameInput" type="text" maxlength="24" placeholder="Örn: Yusuf" autocomplete="nickname" />
+          <input id="playerNameInput" type="text" maxlength="24" placeholder="Adını yaz..." autocomplete="nickname" />
         </div>
       </div>
 
@@ -57,93 +57,87 @@
         <!-- 1. HIZLI EŞLEŞME (1v1) & TEK OYUNCULU -->
         <article class="card glass card-quick">
           <div class="card-head">
-            <span class="pill pill-cyan">⚡ Tek Başınaysan</span>
-            <h2>Hızlı Eşleşme (1v1)</h2>
-            <p>Açık bir rakiple saniyeler içinde eşleş veya anında yapay zekâya karşı oyna.</p>
+            <span class="pill pill-cyan">⚡ 1v1 &amp; Tek Oyunculu</span>
+            <h2>Hızlı Oyun</h2>
           </div>
 
           <div class="form-row">
             <label>Tahta Boyutu</label>
             <div class="seg-group" id="quickBoardGroup">
-              <button type="button" class="seg-btn" data-board="3">3×3 Hızlı</button>
-              <button type="button" class="seg-btn active" data-board="5">5×5 Klasik</button>
-              <button type="button" class="seg-btn" data-board="7">7×7 Büyük</button>
+              <button type="button" class="seg-btn" data-board="3">3×3</button>
+              <button type="button" class="seg-btn active" data-board="5">5×5</button>
+              <button type="button" class="seg-btn" data-board="7">7×7</button>
             </div>
           </div>
 
           <button id="quickMatchBtn" class="btn btn-primary btn-lg btn-block" type="button">
-            ⚡ Hızlı 1v1 Eşleş (Online)
+            ⚡ Hızlı 1v1 Eşleş
           </button>
 
-          <div class="divider"><span>veya çevrimdışı / tek oyna</span></div>
+          <div class="divider"><span>veya bota karşı</span></div>
 
           <div class="bot-quick-row">
             <select id="soloBotDiff" class="input-select" aria-label="Bot zorluğu">
-              <option value="easy">🤖 Çaylak Bot</option>
+              <option value="easy">🤖 Kolay Bot</option>
               <option value="medium" selected>🤖 Orta Bot</option>
-              <option value="hard">🤖 Yenilmez Bot</option>
+              <option value="hard">🤖 Zor Bot</option>
             </select>
-            <button id="playSoloBotBtn" class="btn btn-secondary" type="button">Tek Başına Oyna</button>
+            <button id="playSoloBotBtn" class="btn btn-secondary" type="button">Tek Oyna</button>
           </div>
         </article>
 
         <!-- 2. ÇOK OYUNCULU LOBİ KUR (TAKIM & TURNUVA) -->
         <article class="card glass card-lobby">
           <div class="card-head">
-            <span class="pill pill-gold">🏟️ Çok Oyunculu Lobi</span>
-            <h2>Lobi Oluştur</h2>
+            <span class="pill pill-gold">🏟️ Çok Oyunculu</span>
+            <h2>Lobi Kur</h2>
           </div>
 
           <div class="mode-tabs" id="createModeTabs">
             <button type="button" class="mode-tab active" data-mode="team">
-              🔵🔴 Takım Savaşı
+              🔵🔴 Takım
               <small>Mavi vs Kırmızı</small>
             </button>
             <button type="button" class="mode-tab" data-mode="tournament">
-              🏆 Eleme Turnuvası
-              <small>Şampiyon Çıkana Kadar</small>
+              🏆 Turnuva
+              <small>4 / 8 / 16 Kişi</small>
             </button>
           </div>
 
           <div class="form-grid">
             <div class="form-row">
-              <label for="createMaxPlayers">Kişi Sayısı (2'nin Katları)</label>
+              <label for="createMaxPlayers">Oyuncu Sayısı</label>
               <select id="createMaxPlayers" class="input-select"></select>
             </div>
 
             <div class="form-row">
               <label for="createBoardSize">Tahta Boyutu</label>
               <select id="createBoardSize" class="input-select">
-                <option value="3">3×3 (Hızlı XOX)</option>
-                <option value="5" selected>5×5 (Klasik XOX)</option>
-                <option value="7">7×7 (Büyük XOX)</option>
-                <option value="9">9×9 (Dev XOX)</option>
+                <option value="3">3×3</option>
+                <option value="5" selected>5×5</option>
+                <option value="7">7×7</option>
+                <option value="9">9×9</option>
               </select>
             </div>
 
             <div class="form-row">
               <label for="createTurnSeconds">Hamle Süresi</label>
               <select id="createTurnSeconds" class="input-select">
-                <option value="10">10 saniye (Hızlı)</option>
-                <option value="20" selected>20 saniye (Normal)</option>
-                <option value="30">30 saniye (Rahat)</option>
-                <option value="45">45 saniye (Strateji)</option>
+                <option value="10">10 sn</option>
+                <option value="15" selected>15 sn</option>
+                <option value="20">20 sn</option>
+                <option value="25">25 sn</option>
               </select>
             </div>
 
             <div class="form-row">
-              <label for="createRoomPassword">Oda Şifresi (İsteğe bağlı)</label>
-              <input id="createRoomPassword" type="text" maxlength="20" placeholder="Boşsa herkese açık" />
+              <label for="createRoomPassword">Şifre (Opsiyonel)</label>
+              <input id="createRoomPassword" type="text" maxlength="20" placeholder="Herkese açık" />
             </div>
           </div>
 
-          <label class="check-row" id="createInfinityWrap" style="display:none;">
-            <input type="checkbox" id="createInfinityCheck" />
-            <span>♾️ Sonsuz 3-Taş Kuralı (Tahtada en fazla 3 taş, beraberlik yok)</span>
-          </label>
-
           <button id="createLobbyBtn" class="btn btn-gold btn-lg btn-block" type="button">
-            🚀 Lobiyi Kur &amp; Davet Et
+            🚀 Lobi Oluştur
           </button>
         </article>
       </div>
@@ -211,16 +205,15 @@
         <div id="quickWaitPanel" class="glass wait-center hidden">
           <div class="radar-spinner" aria-hidden="true"></div>
           <h2>⚡ Rakip Aranıyor...</h2>
-          <p>Aynı modda hızlı eşleşme arayan bir oyuncu geldiğinde maç otomatik başlayacak. İstersen oda kodunu arkadaşına atabilirsin.</p>
+          <p class="hint">Rakip katılınca maç başlar veya hemen botla oynayabilirsin.</p>
           <div class="bot-fallback-box">
-            <span>Beklemek istemiyor musun?</span>
             <div class="bot-quick-row">
               <select id="quickWaitBotDiff" class="input-select">
-                <option value="easy">🤖 Çaylak Bot</option>
+                <option value="easy">🤖 Kolay Bot</option>
                 <option value="medium" selected>🤖 Orta Bot</option>
-                <option value="hard">🤖 Yenilmez Bot</option>
+                <option value="hard">🤖 Zor Bot</option>
               </select>
-              <button id="startQuickBotBtn" class="btn btn-gold" type="button">🤖 Botla Şimdi Başla</button>
+              <button id="startQuickBotBtn" class="btn btn-gold" type="button">🤖 Botla Başla</button>
             </div>
           </div>
         </div>
@@ -232,10 +225,10 @@
               <label>
                 Tahta:
                 <select id="lobbyBoardSelect" class="input-select input-sm">
-                  <option value="3">3×3 (Hızlı XOX)</option>
-                  <option value="5">5×5 (Klasik XOX)</option>
-                  <option value="7">7×7 (Büyük XOX)</option>
-                  <option value="9">9×9 (Dev XOX)</option>
+                  <option value="3">3×3</option>
+                  <option value="5">5×5</option>
+                  <option value="7">7×7</option>
+                  <option value="9">9×9</option>
                 </select>
               </label>
               <button id="autoBalanceBtn" class="btn btn-secondary btn-sm" type="button">⚖️ Otomatik Dengele</button>
@@ -276,8 +269,7 @@
           </div>
 
           <div class="glass tournament-roster-card">
-            <h3>🏆 Turnuva Yarışmacıları</h3>
-            <p class="hint">Turnuva başladığında sistem tüm oyuncuları otomatik eşleştirir. Kazananlar bir üst tura yükselir, kaybedenler canlı izleyici olabilir veya çıkabilir.</p>
+            <h3>🏆 Yarışmacılar</h3>
             <ul id="tournamentPlayersList" class="player-list grid-list"></ul>
           </div>
         </div>
@@ -328,12 +320,11 @@
 
             <!-- Kullanıcının Koyacağı Harf Seçicisi (X veya O) -->
             <div class="letter-picker" id="onlineLetterPicker">
-              <span class="letter-picker-label">Koyacağın Harf:</span>
+              <span class="letter-picker-label">Harf Seç:</span>
               <div class="letter-picker-btns">
                 <button type="button" class="letter-btn letter-x active" data-letter="X">X</button>
                 <button type="button" class="letter-btn letter-o" data-letter="O">O</button>
               </div>
-              <small class="letter-hint">X-O-X yapan +1 puan ve ekstra hak kazanır!</small>
             </div>
 
             <!-- Dinamik XOX Tahtası + Puan Çizgileri -->
@@ -420,12 +411,11 @@
         </div>
 
         <div class="letter-picker" id="soloLetterPicker">
-          <span class="letter-picker-label">Koyacağın Harf:</span>
+          <span class="letter-picker-label">Harf Seç:</span>
           <div class="letter-picker-btns">
             <button type="button" class="letter-btn letter-x active" data-letter="X">X</button>
             <button type="button" class="letter-btn letter-o" data-letter="O">O</button>
           </div>
-          <small class="letter-hint">X-O-X yapan +1 puan ve ekstra hak kazanır!</small>
         </div>
 
         <div class="board-wrap">

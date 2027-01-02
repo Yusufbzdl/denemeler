@@ -290,7 +290,7 @@
       Engine.VALID_TEAM_SIZES.forEach((n) => {
         const opt = document.createElement("option");
         opt.value = String(n);
-        opt.textContent = `${n} Kişi (${n / 2}v${n / 2} Mavi vs Kırmızı)`;
+        opt.textContent = `${n} Kişi (${n / 2}v${n / 2})`;
         if (n === 4) opt.selected = true;
         sel.appendChild(opt);
       });
@@ -298,8 +298,7 @@
       Engine.VALID_TOURNAMENT_SIZES.forEach((n) => {
         const opt = document.createElement("option");
         opt.value = String(n);
-        const rounds = Math.log2(n);
-        opt.textContent = `${n} Kişi (${rounds} Tur Eleme)`;
+        opt.textContent = `${n} Kişi`;
         if (n === 4) opt.selected = true;
         sel.appendChild(opt);
       });
@@ -716,10 +715,53 @@
       .join("");
   }
 
+  function drawScoreLines(boardEl, svgEl, scoredLines) {
+    if (!boardEl || !svgEl) return;
+    const lines = Array.isArray(scoredLines) ? scoredLines : [];
+    const stageEl = boardEl.parentElement;
+    if (!stageEl) return;
+
+    const stageRect = stageEl.getBoundingClientRect();
+    if (stageRect.width <= 0 || stageRect.height <= 0) return;
+
+    svgEl.setAttribute("viewBox", `0 0 ${stageRect.width.toFixed(2)} ${stageRect.height.toFixed(2)}`);
+
+    const cellNodes = boardEl.children;
+    const firstCellRect = cellNodes[0] ? cellNodes[0].getBoundingClientRect() : null;
+    const strokeW = firstCellRect ? Math.max(3.5, Math.min(8, firstCellRect.width * 0.11)) : 5;
+
+    svgEl.innerHTML = lines
+      .map((ln) => {
+        if (!ln || !Array.isArray(ln.cells) || ln.cells.length < 3) return "";
+        const firstEl = cellNodes[ln.cells[0]];
+        const lastEl = cellNodes[ln.cells[ln.cells.length - 1]];
+        if (!firstEl || !lastEl) return "";
+
+        const r1 = firstEl.getBoundingClientRect();
+        const r2 = lastEl.getBoundingClientRect();
+        const x1 = r1.left - stageRect.left + r1.width / 2;
+        const y1 = r1.top - stageRect.top + r1.height / 2;
+        const x2 = r2.left - stageRect.left + r2.width / 2;
+        const y2 = r2.top - stageRect.top + r2.height / 2;
+        const cls = ln.side === "red" ? "red" : "blue";
+        return `<line class="score-line ${cls}" x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" stroke-width="${strokeW.toFixed(2)}" />`;
+      })
+      .join("");
+  }
+
   function renderBoardElement(boardEl, svgEl, size, boardData, scoredLines, canPlay, onClickCell, lastMoveIdx) {
     const n = Number(size) || 5;
     const cells = Array.isArray(boardData) ? boardData : Engine.createEmptyBoard(n);
     const lines = Array.isArray(scoredLines) ? scoredLines : [];
+    const preview = canPlay ? state.selectedLetter : "";
+
+    const renderKey = JSON.stringify([n, cells, lines, canPlay, lastMoveIdx, preview]);
+    if (boardEl.dataset.renderKey === renderKey) {
+      return;
+    }
+    boardEl.dataset.renderKey = renderKey;
+    boardEl._lastScoredLines = lines;
+    boardEl._svgEl = svgEl;
 
     const cellColorMap = {};
     lines.forEach((ln) => {
@@ -738,12 +780,14 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "xox-cell";
-      if (val === "X") {
-        btn.classList.add("cell-x");
-        btn.textContent = "X";
-      } else if (val === "O") {
-        btn.classList.add("cell-o");
-        btn.textContent = "O";
+      if (val === "X" || val === "O") {
+        btn.classList.add(val === "X" ? "cell-x" : "cell-o");
+        const span = document.createElement("span");
+        span.className = "cell-glyph";
+        span.textContent = val;
+        btn.appendChild(span);
+      } else if (canPlay) {
+        btn.dataset.preview = preview;
       }
       if (cellColorMap[i] === "blue") btn.classList.add("cell-scored-blue");
       else if (cellColorMap[i] === "red") btn.classList.add("cell-scored-red");
@@ -756,24 +800,8 @@
       boardEl.appendChild(btn);
     }
 
-    // SVG X-O-X puan çizgilerini çiz
-    if (svgEl) {
-      const step = 100 / n;
-      const strokeW = Math.max(1.2, 4.2 / n);
-      svgEl.innerHTML = lines
-        .map((ln) => {
-          if (!ln || !Array.isArray(ln.cells) || ln.cells.length < 3) return "";
-          const first = ln.cells[0];
-          const last = ln.cells[ln.cells.length - 1];
-          const x1 = (first % n + 0.5) * step;
-          const y1 = (Math.floor(first / n) + 0.5) * step;
-          const x2 = (last % n + 0.5) * step;
-          const y2 = (Math.floor(last / n) + 0.5) * step;
-          const cls = ln.side === "red" ? "red" : "blue";
-          return `<line class="score-line ${cls}" x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" stroke-width="${strokeW.toFixed(2)}" />`;
-        })
-        .join("");
-    }
+    // Gerçek DOM kare merkezlerinden milimetrik SVG çizgileri çiz
+    requestAnimationFrame(() => drawScoreLines(boardEl, svgEl, lines));
   }
 
   function renderMatchResultBar(room, match, players, me) {
@@ -1293,6 +1321,15 @@
       }
     });
 
+    window.addEventListener("resize", () => {
+      ["xoxBoard", "soloBoard"].forEach((id) => {
+        const b = $(id);
+        if (b && b._svgEl && b._lastScoredLines) {
+          drawScoreLines(b, b._svgEl, b._lastScoredLines);
+        }
+      });
+    });
+
     $("brandHomeBtn").addEventListener("click", () => {
       if (state.view === "room") handleLeaveRoom();
       else switchView("home");
@@ -1342,7 +1379,7 @@
           playerName: name,
           boardSize: state.quickBoardSize,
           infinityMode: false,
-          turnSeconds: 20,
+          turnSeconds: 15,
         });
         AudioFX.playNotify();
         await enterRoom(snap);

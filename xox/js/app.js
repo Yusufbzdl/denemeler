@@ -1,5 +1,5 @@
 /**
- * XOX Arena - Ana Uygulama Kontrolcüsü
+ * XOX Arena - Ana Uygulama Kontrolcüsü (Gerçek X-O-X Puanlama & X/O Harf Seçimi)
  */
 (function () {
   "use strict";
@@ -13,9 +13,9 @@
 
   const state = {
     view: "home", // home | room | solo
-    quickBoardSize: 3,
-    quickInfinity: false,
+    quickBoardSize: 5,
     createMode: "team", // team | tournament
+    selectedLetter: "X", // Oyuncunun koymak için seçtiği harf: 'X' | 'O'
     roomId: null,
     myPlayerId: null,
     snapshot: null,
@@ -29,17 +29,16 @@
     timerInterval: null,
     // Solo (yerel bot) durumu
     solo: {
-      boardSize: 3,
-      winLength: 3,
-      infinityMode: false,
+      boardSize: 5,
       difficulty: "medium",
       board: [],
       moveHistory: [],
-      winningLine: [],
+      scoredLines: [],
+      blueScore: 0,
+      redScore: 0,
       status: "playing",
-      turnSymbol: "X",
-      playerWins: 0,
-      botWins: 0,
+      winner: null,
+      turnSide: "blue",
       botThinking: false,
     },
   };
@@ -65,6 +64,14 @@
       el.style.opacity = "0";
       setTimeout(() => el.remove(), 220);
     }, 3400);
+  }
+
+  function setSelectedLetter(letter) {
+    const clean = letter === "O" ? "O" : "X";
+    state.selectedLetter = clean;
+    document.querySelectorAll(".letter-btn").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.letter === clean);
+    });
   }
 
   /* ---------------- İSTATİSTİK & TEMA ---------------- */
@@ -169,17 +176,6 @@
     }
   }
 
-  function updateInfinityCheckboxVisibility() {
-    const size = Number($("createBoardSize").value);
-    const wrap = $("createInfinityWrap");
-    if (size === 3) {
-      wrap.style.display = "flex";
-    } else {
-      wrap.style.display = "none";
-      $("createInfinityCheck").checked = false;
-    }
-  }
-
   /* ---------------- ANA EKRAN VERİLERİ ---------------- */
   async function refreshLobbyData() {
     try {
@@ -208,7 +204,6 @@
       .map((r) => {
         const statusText = r.status === "waiting" ? "Bekliyor" : "Oynanıyor (İzlenebilir)";
         const lockIcon = r.has_password ? "🔒 " : "";
-        const infTag = r.infinity_mode ? " • ♾️ Sonsuz" : "";
         return `
           <div class="room-item">
             <div class="room-item-info">
@@ -217,7 +212,7 @@
                 <span class="pill">#${escapeHtml(r.code)}</span>
               </div>
               <div class="room-item-sub">
-                ${r.board_size}×${r.board_size} (${r.win_length}'lü${infTag}) • ${r.player_count}/${r.max_players} Kişi • ${statusText}
+                ${r.board_size}×${r.board_size} X-O-X • ${r.player_count}/${r.max_players} Kişi • ${statusText}
               </div>
             </div>
             <button class="btn btn-primary btn-sm" type="button" data-join-code="${escapeHtml(r.code)}" data-has-pass="${r.has_password ? "1" : "0"}">
@@ -287,7 +282,6 @@
     if (snap.room.mode !== "tournament") return matches[0];
 
     const me = snap.me;
-    // Eğer kullanıcı elenmediyse ve aktif/oynanan bir maçı varsa önce onu göster
     if (me && me.status === "active") {
       const myPlaying = matches.find(
         (m) => m.status === "playing" && (m.player_x_id === me.id || m.player_o_id === me.id)
@@ -303,7 +297,6 @@
       if (chosen) return chosen;
     }
 
-    // Varsayılan: devam eden son tur maçı veya final
     const playing = matches.filter((m) => m.status === "playing");
     if (playing.length > 0) {
       const m = playing[playing.length - 1];
@@ -320,17 +313,15 @@
     if (!snap || !snap.room) return;
     const { room, players, matches, messages, me } = snap;
 
-    // Üst şerit
     $("roomModeBadge").textContent = getModeLabel(room.mode);
     $("roomModeBadge").className = `pill ${
       room.mode === "tournament" ? "pill-gold" : room.mode === "quick_1v1" ? "pill-cyan" : "pill-red"
     }`;
     $("roomCodeText").textContent = room.code;
-    $("roomBoardInfo").textContent = `${room.board_size}×${room.board_size} (${room.win_length}'lü)${room.infinity_mode ? " • ♾️" : ""}`;
+    $("roomBoardInfo").textContent = `${room.board_size}×${room.board_size} X-O-X`;
     const activeCount = players.filter((p) => p.team !== "spectator").length;
     $("roomPlayersCount").textContent = `${activeCount} / ${room.max_players} Oyuncu`;
 
-    // Bekleme mi, oyun mu?
     const isWaiting = room.status === "waiting";
     $("waitingStage").classList.toggle("hidden", !isWaiting);
     $("gameStage").classList.toggle("hidden", isWaiting);
@@ -341,7 +332,6 @@
       renderGameStage(snap);
     }
 
-    // Takım sohbeti sekmesi
     const canTeamChat = room.mode === "team" && me && (me.team === "blue" || me.team === "red");
     $("teamChatTabBtn").classList.toggle("hidden", !canTeamChat);
     if (!canTeamChat && state.chatChannel === "team") {
@@ -359,7 +349,6 @@
     });
     renderChatList($("roomChatMessages"), filteredMessages);
 
-    // Turnuva elenme modalı kontrolü
     if (
       room.mode === "tournament" &&
       room.status === "playing" &&
@@ -372,7 +361,6 @@
       $("eliminatedModal").classList.remove("hidden");
     }
 
-    // Bot sırası geldiyse otomatik oynat
     scheduleBotMovesIfNeeded(snap);
   }
 
@@ -437,14 +425,12 @@
     const { room, players, matches, me } = snap;
     const match = pickDisplayedMatch(snap);
 
-    // Turnuva ağacı
     const isTourn = room.mode === "tournament";
     $("bracketSection").classList.toggle("hidden", !isTourn);
     if (isTourn) {
       renderBracketTree(room, matches, players, match ? match.id : null);
     }
 
-    // İzleyici şeridi
     const isSpectating = Boolean(
       !me ||
         me.status === "spectating" ||
@@ -456,12 +442,10 @@
     );
     $("spectatorBanner").classList.toggle("hidden", !isSpectating);
 
-    // Sağ oyuncu/takım listesi
     renderActiveRoster(room, players, match, me);
 
     if (!match) return;
 
-    // Maç başlığı
     if (room.mode === "team") {
       $("sideXName").textContent = "Mavi Takım";
       $("sideOName").textContent = "Kırmızı Takım";
@@ -473,13 +457,16 @@
       $("sideOName").textContent = po ? po.name : "Bekleniyor";
       $("matchRoundBadge").textContent = isTourn
         ? Engine.getRoundLabel(match.round_number, room.total_rounds)
-        : "1v1";
+        : "1v1 X-O-X";
     }
+
+    // Canlı X-O-X Skorları
+    $("sideXScore").textContent = String(match.blue_score || 0);
+    $("sideOScore").textContent = String(match.red_score || 0);
 
     $("sideXBox").classList.toggle("active-turn", match.status === "playing" && match.current_turn_symbol === "X");
     $("sideOBox").classList.toggle("active-turn", match.status === "playing" && match.current_turn_symbol === "O");
 
-    // Sıra metni
     const turnPlayer = findPlayerById(players, match.current_turn_player_id);
     const isMyTurn = Boolean(
       match.status === "playing" &&
@@ -488,27 +475,33 @@
         match.current_turn_player_id === me.id
     );
 
+    $("onlineLetterPicker").classList.toggle("hidden", isSpectating || match.status !== "playing");
+
     if (match.status === "playing") {
       if (isMyTurn) {
-        $("turnStatusText").textContent = `🎯 SENİN SIRAN! (${match.current_turn_symbol})`;
+        $("turnStatusText").textContent = `🎯 SENİN SIRAN! (${state.selectedLetter} koyacaksın — istersen değiştir)`;
       } else {
         const who = turnPlayer ? turnPlayer.name : match.current_turn_symbol === "X" ? "Mavi" : "Kırmızı";
         const tieNote = match.tie_breaker_count > 0 ? ` • 🔥 Ani Ölüm #${match.tie_breaker_count}` : "";
-        $("turnStatusText").textContent = `⏳ Sıra: ${who} (${match.current_turn_symbol})${tieNote}`;
+        $("turnStatusText").textContent = `⏳ Sıra: ${who}${tieNote}`;
       }
     } else if (match.status === "waiting") {
       $("turnStatusText").textContent = "⏳ Üst tur rakibi bekleniyor...";
     } else {
-      $("turnStatusText").textContent = "🏁 Maç tamamlandı";
+      $("turnStatusText").textContent = `🏁 Maç tamamlandı (${match.blue_score || 0} - ${match.red_score || 0})`;
     }
 
-    // Tahtayı çiz
-    renderBoardElement($("xoxBoard"), match, isMyTurn, (idx) => handleOnlineCellClick(match, idx));
+    renderBoardElement(
+      $("xoxBoard"),
+      $("xoxBoardLines"),
+      match.board_size || 5,
+      match.board,
+      match.scored_lines || [],
+      isMyTurn && match.status === "playing",
+      (idx) => handleOnlineCellClick(match, idx)
+    );
 
-    // Maç / Oda sonu barı
     renderMatchResultBar(room, match, players, me);
-
-    // Timer anlık güncelle
     updateTimerDisplay();
   }
 
@@ -535,12 +528,12 @@
         html += `
           <div class="bracket-match ${m.status} ${m.id === selectedId ? "selected" : ""}" data-match-id="${m.id}">
             <div class="bm-row ${xWin ? "winner" : ""}">
-              <span><b class="sym-x">X</b> ${escapeHtml(px ? px.name : "TBD")}</span>
-              <span>${xWin ? "🏆" : ""}</span>
+              <span>🔵 ${escapeHtml(px ? px.name : "TBD")}</span>
+              <span>${m.blue_score || 0} ${xWin ? "🏆" : ""}</span>
             </div>
             <div class="bm-row ${oWin ? "winner" : ""}">
-              <span><b class="sym-o">O</b> ${escapeHtml(po ? po.name : "TBD")}</span>
-              <span>${oWin ? "🏆" : ""}</span>
+              <span>🔴 ${escapeHtml(po ? po.name : "TBD")}</span>
+              <span>${m.red_score || 0} ${oWin ? "🏆" : ""}</span>
             </div>
             <div class="bm-status">${statusLabel}</div>
           </div>
@@ -587,19 +580,24 @@
       .join("");
   }
 
-  function renderBoardElement(boardEl, match, canPlay, onClickCell) {
-    const size = match.board_size || 3;
-    const cells = Array.isArray(match.board) ? match.board : Engine.createEmptyBoard(size);
-    const winSet = new Set(Array.isArray(match.winning_line) ? match.winning_line : []);
-    const expiringIdx =
-      match.status === "playing"
-        ? Engine.getExpiringCell(match.move_history, match.current_turn_symbol, match.infinity_mode, size)
-        : -1;
+  function renderBoardElement(boardEl, svgEl, size, boardData, scoredLines, canPlay, onClickCell) {
+    const n = Number(size) || 5;
+    const cells = Array.isArray(boardData) ? boardData : Engine.createEmptyBoard(n);
+    const lines = Array.isArray(scoredLines) ? scoredLines : [];
 
-    boardEl.style.setProperty("--board-size", String(size));
+    // Hangi kareler puan çizgisinin parçası
+    const cellColorMap = {};
+    lines.forEach((ln) => {
+      if (!ln || !Array.isArray(ln.cells)) return;
+      ln.cells.forEach((cIdx) => {
+        cellColorMap[cIdx] = ln.side === "red" ? "red" : "blue";
+      });
+    });
+
+    boardEl.style.setProperty("--board-size", String(n));
     boardEl.innerHTML = "";
 
-    const total = size * size;
+    const total = n * n;
     for (let i = 0; i < total; i++) {
       const val = cells[i];
       const btn = document.createElement("button");
@@ -612,14 +610,33 @@
         btn.classList.add("cell-o");
         btn.textContent = "O";
       }
-      if (winSet.has(i)) btn.classList.add("cell-win");
-      if (i === expiringIdx) btn.classList.add("cell-expiring");
+      if (cellColorMap[i] === "blue") btn.classList.add("cell-scored-blue");
+      else if (cellColorMap[i] === "red") btn.classList.add("cell-scored-red");
 
-      btn.disabled = !canPlay || val !== null || match.status !== "playing";
+      btn.disabled = !canPlay || val !== null;
       if (!btn.disabled) {
         btn.addEventListener("click", () => onClickCell(i));
       }
       boardEl.appendChild(btn);
+    }
+
+    // SVG X-O-X puan çizgilerini çiz
+    if (svgEl) {
+      const step = 100 / n;
+      const strokeW = Math.max(1.2, 4.2 / n);
+      svgEl.innerHTML = lines
+        .map((ln) => {
+          if (!ln || !Array.isArray(ln.cells) || ln.cells.length < 3) return "";
+          const first = ln.cells[0];
+          const last = ln.cells[ln.cells.length - 1];
+          const x1 = (first % n + 0.5) * step;
+          const y1 = (Math.floor(first / n) + 0.5) * step;
+          const x2 = (last % n + 0.5) * step;
+          const y2 = (Math.floor(last / n) + 0.5) * step;
+          const cls = ln.side === "red" ? "red" : "blue";
+          return `<line class="score-line ${cls}" x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" stroke-width="${strokeW.toFixed(2)}" />`;
+        })
+        .join("");
     }
   }
 
@@ -635,18 +652,19 @@
 
     const isHost = Boolean(me && me.is_host);
     const resultKey = `${room.id}:${match.id}:${room.status}:${match.status}`;
+    const scoreStr = `Skor: ${match.blue_score || 0} - ${match.red_score || 0}`;
 
     if (room.status === "finished") {
       if (room.mode === "team") {
         if (room.winner_team === "blue") {
           head.textContent = "🔵 MAVİ TAKIM KAZANDI!";
-          sub.textContent = "Harika takım oyunu!";
+          sub.textContent = `${scoreStr} — Harika takım oyunu!`;
         } else if (room.winner_team === "red") {
           head.textContent = "🔴 KIRMIZI TAKIM KAZANDI!";
-          sub.textContent = "Harika takım oyunu!";
+          sub.textContent = `${scoreStr} — Harika takım oyunu!`;
         } else {
           head.textContent = "🤝 BERABERE!";
-          sub.textContent = "İki takım da harika savundu.";
+          sub.textContent = `${scoreStr} — İki takım da eşit X-O-X yaptı.`;
         }
         if (state.lastResultNotifiedKey !== resultKey) {
           state.lastResultNotifiedKey = resultKey;
@@ -666,7 +684,7 @@
           sub.textContent =
             room.mode === "tournament"
               ? `${room.max_players} kişilik eleme turnuvasının zirvesi!`
-              : "Rövanş için tek tıkla tekrar başlayabilirsin.";
+              : `${scoreStr} — Rövanş için tek tıkla tekrar başla.`;
           if (state.lastResultNotifiedKey !== resultKey) {
             state.lastResultNotifiedKey = resultKey;
             const iWon = Boolean(me && me.id === champ.id);
@@ -676,7 +694,7 @@
           }
         } else {
           head.textContent = "🤝 BERABERE!";
-          sub.textContent = "Kimse üstünlük kuramadı.";
+          sub.textContent = `${scoreStr} — Eşit X-O-X puanı!`;
           if (state.lastResultNotifiedKey !== resultKey) {
             state.lastResultNotifiedKey = resultKey;
             AudioFX.playDraw();
@@ -719,7 +737,7 @@
       actions.appendChild(btnHome);
     } else if (match.status === "finished" && room.mode === "tournament") {
       const w = findPlayerById(players, match.winner_player_id);
-      head.textContent = w ? `✅ Bu Maçı ${w.name} Kazandı!` : "Maç Tamamlandı";
+      head.textContent = w ? `✅ Bu Maçı ${w.name} Kazandı! (${scoreStr})` : "Maç Tamamlandı";
       sub.textContent = "Üst tur eşleşmesi hazır olduğunda otomatik başlayacak. Diğer canlı maçlara ağaçtan tıklayabilirsin.";
       actions.innerHTML = "";
     }
@@ -730,12 +748,16 @@
     if (state.moveBusy || !state.snapshot || !state.snapshot.me) return;
     state.moveBusy = true;
     try {
-      AudioFX.playMove(match.current_turn_symbol);
-      const res = await RT.makeMove(match.id, state.snapshot.me.id, idx);
+      const chosenLetter = state.selectedLetter === "O" ? "O" : "X";
+      AudioFX.playMove(chosenLetter);
+      const res = await RT.makeMove(match.id, state.snapshot.me.id, idx, chosenLetter);
       if (res && res.ok === false) {
         showToast(res.error || "Hamle yapılamadı.", "error");
       } else if (res && res.status === "tie_breaker") {
-        showToast("Berabere! Ani ölüm tekrar maçı başladı!", "success");
+        showToast("Skor berabere! Ani ölüm tekrar maçı başladı!", "success");
+      } else if (res && res.points_gained > 0) {
+        AudioFX.playNotify();
+        showToast(`🔥 +${res.points_gained} X-O-X Puan! Tekrar oyna!`, "success");
       }
       const fresh = await RT.fetchRoomSnapshot(state.roomId, state.myPlayerId);
       state.snapshot = fresh;
@@ -751,7 +773,6 @@
     const { room, players, matches, me } = snap;
     if (!me || me.is_bot || room.status !== "playing") return;
 
-    // Bot hamlelerini oda kurucusu (veya kurucu yoksa en eski insan oyuncu) yürütür
     const humanPlayers = players.filter((p) => !p.is_bot && p.status !== "left");
     const executor = humanPlayers.find((p) => p.is_host) || humanPlayers[0];
     if (!executor || executor.id !== me.id) return;
@@ -769,19 +790,12 @@
       setTimeout(async () => {
         try {
           if (state.view !== "room" || !state.snapshot) return;
-          const idx = Engine.computeBotMove(
-            {
-              board: m.board,
-              boardSize: m.board_size,
-              winLength: m.win_length,
-              infinityMode: m.infinity_mode,
-              moveHistory: m.move_history,
-            },
-            m.current_turn_symbol,
+          const move = Engine.computeBotMove(
+            { board: m.board, boardSize: m.board_size },
             actor.bot_difficulty || "medium"
           );
-          if (idx >= 0) {
-            await RT.makeMove(m.id, actor.id, idx);
+          if (move && move.idx >= 0) {
+            await RT.makeMove(m.id, actor.id, move.idx, move.letter);
             const fresh = await RT.fetchRoomSnapshot(state.roomId, state.myPlayerId);
             state.snapshot = fresh;
             renderRoomState();
@@ -789,9 +803,9 @@
         } catch (err) {
           console.warn("Bot hamlesi atlandı:", err);
         } finally {
-          setTimeout(() => state.botBusyKeys.delete(key), 1200);
+          setTimeout(() => state.botBusyKeys.delete(key), 1000);
         }
-      }, 650);
+      }, 600);
     });
   }
 
@@ -827,7 +841,6 @@
     $("turnTimerText").classList.toggle("danger", leftSec <= 5);
     $("timerFill").style.width = `${pct}%`;
 
-    // Süre dolduysa sunucuya bildir
     if (leftMs <= 0) {
       const tKey = `${match.id}:${match.turn_deadline_at}`;
       if (!state.timeoutBusyKeys.has(tKey)) {
@@ -862,18 +875,19 @@
     const cfg = Engine.getBoardConfig(state.quickBoardSize);
 
     state.solo.boardSize = cfg.size;
-    state.solo.winLength = cfg.winLength;
-    state.solo.infinityMode = Boolean(state.quickInfinity && cfg.size === 3);
     state.solo.difficulty = diff;
     state.solo.board = Engine.createEmptyBoard(cfg.size);
     state.solo.moveHistory = [];
-    state.solo.winningLine = [];
+    state.solo.scoredLines = [];
+    state.solo.blueScore = 0;
+    state.solo.redScore = 0;
     state.solo.status = "playing";
-    state.solo.turnSymbol = "X";
+    state.solo.winner = null;
+    state.solo.turnSide = "blue";
     state.solo.botThinking = false;
 
     const diffText = diff === "hard" ? "Yenilmez Bot" : diff === "easy" ? "Çaylak Bot" : "Orta Bot";
-    $("soloModeInfo").textContent = `${cfg.size}×${cfg.size} (${cfg.winLength}'lü)${state.solo.infinityMode ? " • ♾️ Sonsuz" : ""} • ${diffText}`;
+    $("soloModeInfo").textContent = `${cfg.size}×${cfg.size} X-O-X • ${diffText}`;
     $("soloPlayerLabel").textContent = name;
     $("soloBotLabel").textContent = `🤖 ${diffText}`;
 
@@ -883,31 +897,29 @@
 
   function renderSoloGame() {
     const s = state.solo;
-    $("soloScoreBadge").textContent = `${s.playerWins} - ${s.botWins}`;
-    $("soloSideX").classList.toggle("active-turn", s.status === "playing" && s.turnSymbol === "X");
-    $("soloSideO").classList.toggle("active-turn", s.status === "playing" && s.turnSymbol === "O");
+    $("soloBlueScore").textContent = String(s.blueScore);
+    $("soloRedScore").textContent = String(s.redScore);
+    $("soloSideX").classList.toggle("active-turn", s.status === "playing" && s.turnSide === "blue");
+    $("soloSideO").classList.toggle("active-turn", s.status === "playing" && s.turnSide === "red");
 
     if (s.status === "playing") {
-      $("soloTurnText").textContent = s.turnSymbol === "X" ? "🎯 Senin sıran (X)" : "🤖 Bot düşünüyor...";
+      $("soloTurnText").textContent =
+        s.turnSide === "blue"
+          ? `🎯 Senin sıran! (${state.selectedLetter} koyacaksın — X veya O seç)`
+          : "🤖 Bot düşünüyor...";
     } else if (s.status === "won") {
-      $("soloTurnText").textContent = s.winningLine.length ? "🏁 Maç bitti!" : "";
+      $("soloTurnText").textContent = `🏁 Maç bitti! (${s.blueScore} - ${s.redScore})`;
     } else {
-      $("soloTurnText").textContent = "🤝 Berabere!";
+      $("soloTurnText").textContent = `🤝 Berabere! (${s.blueScore} - ${s.redScore})`;
     }
 
     renderBoardElement(
       $("soloBoard"),
-      {
-        board: s.board,
-        board_size: s.boardSize,
-        win_length: s.winLength,
-        infinity_mode: s.infinityMode,
-        move_history: s.moveHistory,
-        winning_line: s.winningLine,
-        status: s.status,
-        current_turn_symbol: s.turnSymbol,
-      },
-      s.status === "playing" && s.turnSymbol === "X" && !s.botThinking,
+      $("soloBoardLines"),
+      s.boardSize,
+      s.board,
+      s.scoredLines,
+      s.status === "playing" && s.turnSide === "blue" && !s.botThinking,
       handleSoloCellClick
     );
 
@@ -916,40 +928,19 @@
       bar.classList.remove("hidden");
       $("soloResultHeadline").textContent =
         s.status === "draw"
-          ? "🤝 Berabere!"
-          : s.winner === "X"
-          ? "🏆 Kazandın!"
-          : "🤖 Bot Kazandı!";
+          ? `🤝 Berabere! (${s.blueScore} - ${s.redScore})`
+          : s.winner === "blue"
+          ? `🏆 Kazandın! (${s.blueScore} - ${s.redScore})`
+          : `🤖 Bot Kazandı! (${s.blueScore} - ${s.redScore})`;
     } else {
       bar.classList.add("hidden");
     }
   }
 
-  function handleSoloCellClick(idx) {
+  function runSoloBotTurn() {
     const s = state.solo;
-    if (s.status !== "playing" || s.turnSymbol !== "X" || s.botThinking) return;
-
-    const res = Engine.applyMove(s, idx, "X");
-    if (!res.ok) return;
-    AudioFX.playMove("X");
-    Object.assign(s, {
-      board: res.board,
-      moveHistory: res.moveHistory,
-      winningLine: res.winningLine,
-      status: res.status,
-      winner: res.winner,
-      turnSymbol: res.turnSymbol,
-    });
-
-    if (s.status !== "playing") {
-      if (s.status === "won") {
-        s.playerWins++;
-        AudioFX.playWin();
-        recordStat(true);
-      } else {
-        AudioFX.playDraw();
-        recordStat(false);
-      }
+    if (state.view !== "solo" || s.status !== "playing" || s.turnSide !== "red") {
+      s.botThinking = false;
       renderSoloGame();
       return;
     }
@@ -959,32 +950,101 @@
 
     setTimeout(() => {
       if (state.view !== "solo" || s.status !== "playing") return;
-      const botIdx = Engine.computeBotMove(s, "O", s.difficulty);
-      s.botThinking = false;
-      if (botIdx >= 0) {
-        const bRes = Engine.applyMove(s, botIdx, "O");
+      const botMove = Engine.computeBotMove(s, s.difficulty);
+      if (botMove && botMove.idx >= 0) {
+        const bRes = Engine.applyMove(s, botMove.idx, botMove.letter, "red");
         if (bRes.ok) {
-          AudioFX.playMove("O");
+          AudioFX.playMove(botMove.letter);
           Object.assign(s, {
             board: bRes.board,
             moveHistory: bRes.moveHistory,
-            winningLine: bRes.winningLine,
+            scoredLines: bRes.scoredLines,
+            blueScore: bRes.blueScore,
+            redScore: bRes.redScore,
             status: bRes.status,
             winner: bRes.winner,
-            turnSymbol: bRes.turnSymbol,
+            turnSide: bRes.turnSide,
           });
+          if (bRes.pointsGained > 0 && s.status === "playing") {
+            showToast(`🤖 Bot +${bRes.pointsGained} X-O-X yaptı! Tekrar oynuyor...`);
+          }
           if (s.status === "won") {
-            s.botWins++;
-            AudioFX.playLose();
-            recordStat(false);
+            s.botThinking = false;
+            if (s.winner === "blue") {
+              AudioFX.playWin();
+              recordStat(true);
+            } else {
+              AudioFX.playLose();
+              recordStat(false);
+            }
+            renderSoloGame();
+            return;
           } else if (s.status === "draw") {
+            s.botThinking = false;
             AudioFX.playDraw();
             recordStat(false);
+            renderSoloGame();
+            return;
+          }
+          // Bot puan aldıysa ekstra turu da oynasın!
+          if (s.turnSide === "red" && s.status === "playing") {
+            renderSoloGame();
+            runSoloBotTurn();
+            return;
           }
         }
       }
+      s.botThinking = false;
       renderSoloGame();
-    }, 420);
+    }, 450);
+  }
+
+  function handleSoloCellClick(idx) {
+    const s = state.solo;
+    if (s.status !== "playing" || s.turnSide !== "blue" || s.botThinking) return;
+
+    const letter = state.selectedLetter === "O" ? "O" : "X";
+    const res = Engine.applyMove(s, idx, letter, "blue");
+    if (!res.ok) return;
+
+    AudioFX.playMove(letter);
+    Object.assign(s, {
+      board: res.board,
+      moveHistory: res.moveHistory,
+      scoredLines: res.scoredLines,
+      blueScore: res.blueScore,
+      redScore: res.redScore,
+      status: res.status,
+      winner: res.winner,
+      turnSide: res.turnSide,
+    });
+
+    if (res.pointsGained > 0 && s.status === "playing") {
+      AudioFX.playNotify();
+      showToast(`🔥 +${res.pointsGained} X-O-X Puan! Tekrar oyna!`, "success");
+    }
+
+    if (s.status !== "playing") {
+      if (s.status === "won") {
+        if (s.winner === "blue") {
+          AudioFX.playWin();
+          recordStat(true);
+        } else {
+          AudioFX.playLose();
+          recordStat(false);
+        }
+      } else {
+        AudioFX.playDraw();
+        recordStat(false);
+      }
+      renderSoloGame();
+      return;
+    }
+
+    renderSoloGame();
+    if (s.turnSide === "red") {
+      runSoloBotTurn();
+    }
   }
 
   /* ---------------- OLAY BAĞLANTILARI ---------------- */
@@ -1001,14 +1061,36 @@
       else switchView("home");
     });
 
+    // X / O Harf Seçicileri (Hem Online hem Solo)
+    ["onlineLetterPicker", "soloLetterPicker"].forEach((id) => {
+      $(id).addEventListener("click", (e) => {
+        const btn = e.target.closest(".letter-btn");
+        if (!btn) return;
+        setSelectedLetter(btn.dataset.letter);
+        if (state.view === "room") renderRoomState();
+        if (state.view === "solo") renderSoloGame();
+      });
+    });
+
+    // Klavye kısayolu: X veya O tuşuna basınca harfi değiştir
+    document.addEventListener("keydown", (e) => {
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+      if (state.view !== "room" && state.view !== "solo") return;
+      const k = String(e.key || "").toUpperCase();
+      if (k === "X" || k === "O") {
+        setSelectedLetter(k);
+        if (state.view === "room") renderRoomState();
+        if (state.view === "solo") renderSoloGame();
+      }
+    });
+
     // Hızlı mod tahta seçimi
     $("quickBoardGroup").addEventListener("click", (e) => {
       const btn = e.target.closest(".seg-btn");
       if (!btn) return;
       document.querySelectorAll("#quickBoardGroup .seg-btn").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
-      state.quickBoardSize = Number(btn.dataset.board) || 3;
-      state.quickInfinity = btn.dataset.inf === "1";
+      state.quickBoardSize = Number(btn.dataset.board) || 5;
     });
 
     // Hızlı 1v1 Online Eşleşme
@@ -1022,7 +1104,7 @@
         const snap = await RT.quickMatch1v1({
           playerName: name,
           boardSize: state.quickBoardSize,
-          infinityMode: state.quickInfinity,
+          infinityMode: false,
           turnSeconds: 20,
         });
         AudioFX.playNotify();
@@ -1052,8 +1134,6 @@
       populateMaxPlayersSelect();
     });
 
-    $("createBoardSize").addEventListener("change", updateInfinityCheckboxVisibility);
-
     // Lobi Oluştur
     $("createLobbyBtn").addEventListener("click", async () => {
       const name = getPlayerNameOrWarn();
@@ -1066,7 +1146,7 @@
           mode: state.createMode,
           maxPlayers: Number($("createMaxPlayers").value),
           boardSize: Number($("createBoardSize").value),
-          infinityMode: $("createInfinityCheck").checked,
+          infinityMode: false,
           turnSeconds: Number($("createTurnSeconds").value),
           password: $("createRoomPassword").value,
           isPublic: true,
@@ -1197,7 +1277,7 @@
       try {
         await RT.updateRoomSettings(state.roomId, {
           board_size: cfg.size,
-          win_length: cfg.winLength,
+          win_length: 3,
           infinity_mode: false,
         });
       } catch (err) {
@@ -1245,7 +1325,6 @@
       }
     });
 
-    // Lobiden oyuncu/bot çıkarma
     $("waitingStage").addEventListener("click", async (e) => {
       const btn = e.target.closest("[data-kick-id]");
       if (!btn) return;
@@ -1256,7 +1335,6 @@
       }
     });
 
-    // Turnuva ağacında maç seçip izleme
     $("bracketTree").addEventListener("click", (e) => {
       const card = e.target.closest("[data-match-id]");
       if (!card) return;
@@ -1264,13 +1342,11 @@
       renderRoomState();
     });
 
-    // Elenen oyuncu modal butonları
     $("elimWatchBtn").addEventListener("click", async () => {
       $("eliminatedModal").classList.add("hidden");
       if (state.roomId && state.myPlayerId) {
         await RT.setPlayerSpectating(state.roomId, state.myPlayerId).catch(() => {});
       }
-      // Devam eden başka bir maça odaklan
       if (state.snapshot) {
         const live = (state.snapshot.matches || []).find((m) => m.status === "playing");
         if (live) state.selectedMatchId = live.id;
@@ -1284,7 +1360,6 @@
       handleLeaveRoom();
     });
 
-    // Oda içi sohbet & hızlı emojiler
     $("roomChatTabs").addEventListener("click", (e) => {
       const tab = e.target.closest(".chat-tab");
       if (!tab) return;
@@ -1319,13 +1394,12 @@
     initTheme();
     renderStats();
     populateMaxPlayersSelect();
-    updateInfinityCheckboxVisibility();
+    setSelectedLetter("X");
     bindEvents();
 
     const saved = RT.getSavedName();
     if (saved) $("playerNameInput").value = saved;
 
-    // URL'de ?room=123456 varsa otomatik doldur
     const params = new URLSearchParams(window.location.search);
     const inviteCode = RT.normalizeCode(params.get("room"));
     if (inviteCode.length === 6) {

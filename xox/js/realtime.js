@@ -771,7 +771,7 @@
     }
   }
 
-  async function makeMove(matchId, actorPlayerId, cellIndex) {
+  async function makeMove(matchId, actorPlayerId, cellIndex, letter) {
     const sb = getClient();
     const token = getClientToken();
     const { data, error } = await sb.rpc("xox_make_move", {
@@ -779,6 +779,7 @@
       p_player_id: actorPlayerId,
       p_client_token: token,
       p_cell_index: cellIndex,
+      p_letter: letter === "O" ? "O" : "X",
     });
     if (error) throw error;
     return data;

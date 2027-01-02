@@ -62,11 +62,11 @@
           </div>
 
           <div class="form-row">
-            <label>Tahta Modu</label>
+            <label>Tahta Boyutu</label>
             <div class="seg-group" id="quickBoardGroup">
-              <button type="button" class="seg-btn active" data-board="3" data-inf="0">3×3 Klasik</button>
-              <button type="button" class="seg-btn" data-board="3" data-inf="1">3×3 Sonsuz</button>
-              <button type="button" class="seg-btn" data-board="5" data-inf="0">5×5 (4'lü)</button>
+              <button type="button" class="seg-btn" data-board="3">3×3 Hızlı</button>
+              <button type="button" class="seg-btn active" data-board="5">5×5 Klasik</button>
+              <button type="button" class="seg-btn" data-board="7">7×7 Büyük</button>
             </div>
           </div>
 
@@ -113,10 +113,10 @@
             <div class="form-row">
               <label for="createBoardSize">Tahta Boyutu</label>
               <select id="createBoardSize" class="input-select">
-                <option value="3">3×3 (3'lü Sıra)</option>
-                <option value="5" selected>5×5 (4'lü Sıra)</option>
-                <option value="7">7×7 (4'lü Sıra)</option>
-                <option value="9">9×9 (5'li Sıra)</option>
+                <option value="3">3×3 (Hızlı XOX)</option>
+                <option value="5" selected>5×5 (Klasik XOX)</option>
+                <option value="7">7×7 (Büyük XOX)</option>
+                <option value="9">9×9 (Dev XOX)</option>
               </select>
             </div>
 
@@ -231,10 +231,10 @@
               <label>
                 Tahta:
                 <select id="lobbyBoardSelect" class="input-select input-sm">
-                  <option value="3">3×3 (3'lü)</option>
-                  <option value="5">5×5 (4'lü)</option>
-                  <option value="7">7×7 (4'lü)</option>
-                  <option value="9">9×9 (5'li)</option>
+                  <option value="3">3×3 (Hızlı XOX)</option>
+                  <option value="5">5×5 (Klasik XOX)</option>
+                  <option value="7">7×7 (Büyük XOX)</option>
+                  <option value="9">9×9 (Dev XOX)</option>
                 </select>
               </label>
               <button id="autoBalanceBtn" class="btn btn-secondary btn-sm" type="button">⚖️ Otomatik Dengele</button>
@@ -301,19 +301,21 @@
               <button id="spectatorLeaveBtn" class="btn btn-ghost btn-xs" type="button">🚪 Lobiden Çık</button>
             </div>
 
-            <!-- Maç Başlığı (Kim vs Kim) -->
+            <!-- Maç Başlığı (Kim vs Kim + Canlı X-O-X Skoru) -->
             <div class="match-banner" id="matchBanner">
               <div class="side-pill side-x" id="sideXBox">
-                <span class="sym-x">X</span>
+                <span class="side-dot dot-blue"></span>
                 <strong id="sideXName">Mavi</strong>
+                <span class="side-score score-blue" id="sideXScore">0</span>
               </div>
               <div class="vs-box">
                 <span id="matchRoundBadge">1v1</span>
                 <div class="timer-pill" id="turnTimerText">20s</div>
               </div>
               <div class="side-pill side-o" id="sideOBox">
+                <span class="side-score score-red" id="sideOScore">0</span>
                 <strong id="sideOName">Kırmızı</strong>
-                <span class="sym-o">O</span>
+                <span class="side-dot dot-red"></span>
               </div>
             </div>
 
@@ -323,9 +325,22 @@
               <div class="timer-track"><div id="timerFill" class="timer-fill"></div></div>
             </div>
 
-            <!-- Dinamik XOX Tahtası -->
+            <!-- Kullanıcının Koyacağı Harf Seçicisi (X veya O) -->
+            <div class="letter-picker" id="onlineLetterPicker">
+              <span class="letter-picker-label">Koyacağın Harf:</span>
+              <div class="letter-picker-btns">
+                <button type="button" class="letter-btn letter-x active" data-letter="X">X</button>
+                <button type="button" class="letter-btn letter-o" data-letter="O">O</button>
+              </div>
+              <small class="letter-hint">X-O-X yapan +1 puan ve ekstra hak kazanır!</small>
+            </div>
+
+            <!-- Dinamik XOX Tahtası + Puan Çizgileri -->
             <div class="board-wrap">
-              <div id="xoxBoard" class="xox-board" style="--board-size: 3;"></div>
+              <div class="board-stage">
+                <div id="xoxBoard" class="xox-board" style="--board-size: 5;"></div>
+                <svg id="xoxBoardLines" class="board-lines-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+              </div>
             </div>
 
             <!-- Maç / Oyun Sonu Aksiyonları -->
@@ -382,24 +397,38 @@
       <div class="board-column glass solo-board-card">
         <div class="match-banner">
           <div class="side-pill side-x active-turn" id="soloSideX">
-            <span class="sym-x">X</span>
+            <span class="side-dot dot-blue"></span>
             <strong id="soloPlayerLabel">Sen</strong>
+            <span class="side-score score-blue" id="soloBlueScore">0</span>
           </div>
           <div class="vs-box">
-            <span id="soloScoreBadge">0 - 0</span>
+            <span id="soloScoreBadge">X-O-X</span>
           </div>
           <div class="side-pill side-o" id="soloSideO">
+            <span class="side-score score-red" id="soloRedScore">0</span>
             <strong id="soloBotLabel">Bot</strong>
-            <span class="sym-o">O</span>
+            <span class="side-dot dot-red"></span>
           </div>
         </div>
 
         <div class="turn-status-bar">
-          <div id="soloTurnText" class="turn-text">Senin sıran (X)</div>
+          <div id="soloTurnText" class="turn-text">Senin sıran — X veya O seçip bir kareye bas!</div>
+        </div>
+
+        <div class="letter-picker" id="soloLetterPicker">
+          <span class="letter-picker-label">Koyacağın Harf:</span>
+          <div class="letter-picker-btns">
+            <button type="button" class="letter-btn letter-x active" data-letter="X">X</button>
+            <button type="button" class="letter-btn letter-o" data-letter="O">O</button>
+          </div>
+          <small class="letter-hint">X-O-X yapan +1 puan ve ekstra hak kazanır!</small>
         </div>
 
         <div class="board-wrap">
-          <div id="soloBoard" class="xox-board" style="--board-size: 3;"></div>
+          <div class="board-stage">
+            <div id="soloBoard" class="xox-board" style="--board-size: 5;"></div>
+            <svg id="soloBoardLines" class="board-lines-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+          </div>
         </div>
 
         <div id="soloResultBar" class="result-bar hidden">

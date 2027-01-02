@@ -1,6 +1,9 @@
 /**
- * XOX Arena - Oyun, Takım, Turnuva ve Yapay Zekâ Motoru
- * Hem tarayıcıda (window.XoxEngine) hem Node.js testlerinde (module.exports) çalışır.
+ * XOX Arena - Gerçek X-O-X (Puanlamalı) Oyun, Takım, Turnuva ve Yapay Zekâ Motoru
+ * - Oyuncu her hamlede X veya O seçer.
+ * - Yatay, dikey veya çapraz olarak "X-O-X" tamamlandığında +1 puan (tek hamlede birden fazla X-O-X olabilir)
+ *   ve ekstra hamle hakkı kazanılır.
+ * - Tahta dolduğunda en yüksek puana sahip oyuncu / takım kazanır.
  */
 (function (root, factory) {
   const api = factory();
@@ -14,28 +17,22 @@
   "use strict";
 
   const BOARD_CONFIGS = {
-    3: { size: 3, winLength: 3, label: "3×3 (3'lü)", allowInfinity: true },
-    5: { size: 5, winLength: 4, label: "5×5 (4'lü)", allowInfinity: false },
-    7: { size: 7, winLength: 4, label: "7×7 (4'lü)", allowInfinity: false },
-    9: { size: 9, winLength: 5, label: "9×9 (5'li)", allowInfinity: false },
+    3: { size: 3, label: "3×3 (Hızlı XOX)" },
+    5: { size: 5, label: "5×5 (Klasik XOX)" },
+    7: { size: 7, label: "7×7 (Büyük XOX)" },
+    9: { size: 9, label: "9×9 (Dev XOX)" },
   };
 
   const VALID_TEAM_SIZES = [2, 4, 6, 8, 10, 12, 16];
   const VALID_TOURNAMENT_SIZES = [4, 8, 16];
 
-  function getBoardConfig(size, customWinLength) {
+  function getBoardConfig(size) {
     const s = Number(size);
-    const base = BOARD_CONFIGS[s] || BOARD_CONFIGS[3];
-    let winLength = base.winLength;
-    if (customWinLength) {
-      const c = Number(customWinLength);
-      if (c >= 3 && c <= base.size) winLength = c;
-    }
+    const base = BOARD_CONFIGS[s] || BOARD_CONFIGS[5];
     return {
       size: base.size,
-      winLength,
+      winLength: 3,
       label: base.label,
-      allowInfinity: base.allowInfinity,
     };
   }
 
@@ -45,97 +42,99 @@
   }
 
   /**
-   * Sonsuz 3-Taş modunda sıradaki oyuncunun 4. hamlesiyle silinecek en eski taşın indeksini döner.
+   * placedIdx karesine letter ('X' veya 'O') konulduğunda YENİ oluşan tüm X-O-X üçlülerini döner.
    */
-  function getExpiringCell(moveHistory, symbol, infinityMode, size) {
-    if (!infinityMode || Number(size) !== 3) return -1;
-    const history = Array.isArray(moveHistory) ? moveHistory : [];
-    const ownMoves = history.filter((m) => m && m.symbol === symbol);
-    if (ownMoves.length >= 3) {
-      return ownMoves[0].idx;
-    }
-    return -1;
-  }
+  function findNewXoxLines(board, size, placedIdx, letter) {
+    const n = Number(size) || 5;
+    if (letter !== "X" && letter !== "O") return [];
+    const r = Math.floor(placedIdx / n);
+    const c = placedIdx % n;
+    const found = [];
 
-  /**
-   * Dinamik N×N tahtada K'lı sıra (yatay, dikey, iki çapraz) kazanma ve beraberlik kontrolü.
-   */
-  function checkBoardState(board, size, winLength, infinityMode) {
-    const cfg = getBoardConfig(size, winLength);
-    const n = cfg.size;
-    const k = cfg.winLength;
-    const cells = Array.isArray(board) ? board : createEmptyBoard(n);
+    const inBounds = (rr, cc) => rr >= 0 && rr < n && cc >= 0 && cc < n;
+    const at = (rr, cc) => board[rr * n + cc];
 
-    const directions = [
-      [0, 1],  // yatay
-      [1, 0],  // dikey
-      [1, 1],  // ana çapraz
-      [1, -1], // ters çapraz
-    ];
-
-    for (let r = 0; r < n; r++) {
-      for (let c = 0; c < n; c++) {
-        const startIdx = r * n + c;
-        const sym = cells[startIdx];
-        if (sym !== "X" && sym !== "O") continue;
-
-        for (let d = 0; d < directions.length; d++) {
-          const dr = directions[d][0];
-          const dc = directions[d][1];
-          const endR = r + dr * (k - 1);
-          const endC = c + dc * (k - 1);
-          if (endR < 0 || endR >= n || endC < 0 || endC >= n) continue;
-
-          const line = [startIdx];
-          let matched = true;
-          for (let step = 1; step < k; step++) {
-            const idx = (r + dr * step) * n + (c + dc * step);
-            if (cells[idx] !== sym) {
-              matched = false;
-              break;
-            }
-            line.push(idx);
-          }
-
-          if (matched) {
-            return { status: "won", winner: sym, winningLine: line };
-          }
+    if (letter === "O") {
+      // 4 eksen: X - [O] - X
+      const axes = [
+        [0, 1],
+        [1, 0],
+        [1, 1],
+        [1, -1],
+      ];
+      for (let i = 0; i < axes.length; i++) {
+        const dr = axes[i][0];
+        const dc = axes[i][1];
+        const r1 = r - dr;
+        const c1 = c - dc;
+        const r2 = r + dr;
+        const c2 = c + dc;
+        if (inBounds(r1, c1) && inBounds(r2, c2) && at(r1, c1) === "X" && at(r2, c2) === "X") {
+          found.push([r1 * n + c1, placedIdx, r2 * n + c2]);
+        }
+      }
+    } else {
+      // 8 yön: [X] - O - X
+      const dirs = [
+        [0, 1],
+        [0, -1],
+        [1, 0],
+        [-1, 0],
+        [1, 1],
+        [-1, -1],
+        [1, -1],
+        [-1, 1],
+      ];
+      for (let i = 0; i < dirs.length; i++) {
+        const dr = dirs[i][0];
+        const dc = dirs[i][1];
+        const rMid = r + dr;
+        const cMid = c + dc;
+        const rEnd = r + dr * 2;
+        const cEnd = c + dc * 2;
+        if (
+          inBounds(rMid, cMid) &&
+          inBounds(rEnd, cEnd) &&
+          at(rMid, cMid) === "O" &&
+          at(rEnd, cEnd) === "X"
+        ) {
+          found.push([placedIdx, rMid * n + cMid, rEnd * n + cEnd]);
         }
       }
     }
 
-    if (!infinityMode) {
-      let hasEmpty = false;
-      for (let i = 0; i < n * n; i++) {
-        if (cells[i] !== "X" && cells[i] !== "O") {
-          hasEmpty = true;
-          break;
-        }
-      }
-      if (!hasEmpty) {
-        return { status: "draw", winner: null, winningLine: [] };
-      }
-    }
+    return found;
+  }
 
-    return { status: "playing", winner: null, winningLine: [] };
+  function isBoardFull(board, size) {
+    const total = size * size;
+    for (let i = 0; i < total; i++) {
+      if (board[i] !== "X" && board[i] !== "O") return false;
+    }
+    return true;
   }
 
   /**
-   * İmmutable hamle uygulama fonksiyonu.
+   * İmmutable X-O-X hamlesi uygulama fonksiyonu.
+   * turnSide: 'blue' (Oyuncu 1 / Mavi) | 'red' (Oyuncu 2 / Kırmızı)
+   * letter: 'X' | 'O' (oyuncunun seçtiği harf)
    */
-  function applyMove(state, idx, symbol) {
-    const cfg = getBoardConfig(state.boardSize || 3, state.winLength);
+  function applyMove(state, idx, letter, turnSide) {
+    const cfg = getBoardConfig(state.boardSize || 5);
     const n = cfg.size;
     const total = n * n;
-    const infinityMode = Boolean(state.infinityMode && n === 3);
+    const side = turnSide || state.turnSide || "blue";
 
-    if (symbol !== "X" && symbol !== "O") {
-      return { ok: false, error: "Geçersiz sembol." };
+    if (letter !== "X" && letter !== "O") {
+      return { ok: false, error: "Geçersiz harf. X veya O seçmelisiniz." };
+    }
+    if (side !== "blue" && side !== "red") {
+      return { ok: false, error: "Geçersiz oyuncu tarafı." };
     }
     if (state.status && state.status !== "playing") {
       return { ok: false, error: "Maç aktif değil." };
     }
-    if (state.turnSymbol && state.turnSymbol !== symbol) {
+    if (state.turnSide && state.turnSide !== side) {
       return { ok: false, error: "Hamle sırası sizde değil." };
     }
     if (!Number.isInteger(idx) || idx < 0 || idx >= total) {
@@ -149,39 +148,56 @@
       return { ok: false, error: "Bu kare zaten dolu." };
     }
 
-    const nextHistory = Array.isArray(state.moveHistory)
-      ? state.moveHistory.map((m) => ({ idx: m.idx, symbol: m.symbol }))
-      : [];
+    nextBoard[idx] = letter;
 
-    let removedIdx = -1;
-    if (infinityMode) {
-      const ownIndices = [];
-      for (let i = 0; i < nextHistory.length; i++) {
-        if (nextHistory[i].symbol === symbol) ownIndices.push(i);
-      }
-      if (ownIndices.length >= 3) {
-        const oldestPos = ownIndices[0];
-        removedIdx = nextHistory[oldestPos].idx;
-        nextBoard[removedIdx] = null;
-        nextHistory.splice(oldestPos, 1);
+    const newLines = findNewXoxLines(nextBoard, n, idx, letter);
+    const pointsGained = newLines.length;
+
+    const prevScoredLines = Array.isArray(state.scoredLines) ? state.scoredLines.slice() : [];
+    newLines.forEach((cells) => {
+      prevScoredLines.push({ cells, side });
+    });
+
+    const blueScore = (Number(state.blueScore) || 0) + (side === "blue" ? pointsGained : 0);
+    const redScore = (Number(state.redScore) || 0) + (side === "red" ? pointsGained : 0);
+
+    const nextHistory = Array.isArray(state.moveHistory) ? state.moveHistory.slice() : [];
+    nextHistory.push({ idx, letter, side, points: pointsGained });
+
+    const full = isBoardFull(nextBoard, n);
+    let status = "playing";
+    let winner = null;
+
+    if (full) {
+      if (blueScore > redScore) {
+        status = "won";
+        winner = "blue";
+      } else if (redScore > blueScore) {
+        status = "won";
+        winner = "red";
+      } else {
+        status = "draw";
+        winner = "draw";
       }
     }
 
-    nextBoard[idx] = symbol;
-    nextHistory.push({ idx, symbol });
-
-    const check = checkBoardState(nextBoard, n, cfg.winLength, infinityMode);
-    const nextTurnSymbol = check.status === "playing" ? (symbol === "X" ? "O" : "X") : symbol;
+    // X-O-X yapan oyuncu/takım ekstra hamle hakkı kazanır!
+    const extraTurn = status === "playing" && pointsGained > 0;
+    const nextTurnSide = status === "playing" ? (extraTurn ? side : side === "blue" ? "red" : "blue") : side;
 
     return {
       ok: true,
       board: nextBoard,
       moveHistory: nextHistory,
-      removedIdx,
-      status: check.status,
-      winner: check.winner,
-      winningLine: check.winningLine,
-      turnSymbol: nextTurnSymbol,
+      scoredLines: prevScoredLines,
+      newLines,
+      pointsGained,
+      extraTurn,
+      blueScore,
+      redScore,
+      status,
+      winner,
+      turnSide: nextTurnSide,
     };
   }
 
@@ -193,7 +209,6 @@
     const cap = VALID_TEAM_SIZES.includes(Number(maxPlayers)) ? Number(maxPlayers) : 4;
     const half = cap / 2;
 
-    // Karıştır
     for (let i = list.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       const tmp = list[i];
@@ -213,65 +228,48 @@
 
   /**
    * Takım Savaşı sıra rotasyonu:
-   * Mavi[0] -> Kırmızı[0] -> Mavi[1] -> Kırmızı[1] -> ...
+   * Puan alındıysa aynı takımda kalır (aynı oyuncu veya sonraki takım arkadaşı); puan yoksa karşı takıma geçer.
    */
-  function getNextTeamTurn(blueIds, redIds, currentSymbol, blueCursor, redCursor) {
+  function getNextTeamTurn(blueIds, redIds, currentSide, blueCursor, redCursor, extraTurn) {
     const bList = Array.isArray(blueIds) ? blueIds.filter(Boolean) : [];
     const rList = Array.isArray(redIds) ? redIds.filter(Boolean) : [];
 
     if (bList.length === 0 && rList.length === 0) {
-      return { nextSymbol: "X", nextPlayerId: null, blueCursor: 0, redCursor: 0 };
+      return { nextSide: "blue", nextPlayerId: null, blueCursor: 0, redCursor: 0 };
     }
 
     let nextBlueCursor = Number.isInteger(blueCursor) ? blueCursor : 0;
     let nextRedCursor = Number.isInteger(redCursor) ? redCursor : 0;
 
-    if (currentSymbol === "X") {
-      // Mavi yeni oynadı -> Kırmızı sırası
-      if (rList.length > 0) {
-        const idx = nextRedCursor % rList.length;
-        const nextPlayerId = rList[idx];
-        nextRedCursor = (idx + 1) % rList.length;
-        return {
-          nextSymbol: "O",
-          nextPlayerId,
-          blueCursor: nextBlueCursor % Math.max(1, bList.length),
-          redCursor: nextRedCursor,
-        };
-      }
-      const idx = nextBlueCursor % bList.length;
-      return {
-        nextSymbol: "X",
-        nextPlayerId: bList[idx],
-        blueCursor: (idx + 1) % bList.length,
-        redCursor: 0,
-      };
-    } else {
-      // Kırmızı yeni oynadı -> Mavi sırası
-      if (bList.length > 0) {
-        const idx = nextBlueCursor % bList.length;
-        const nextPlayerId = bList[idx];
-        nextBlueCursor = (idx + 1) % bList.length;
-        return {
-          nextSymbol: "X",
-          nextPlayerId,
-          blueCursor: nextBlueCursor,
-          redCursor: nextRedCursor % Math.max(1, rList.length),
-        };
-      }
+    const targetSide = extraTurn ? currentSide : currentSide === "blue" ? "red" : "blue";
+
+    if (targetSide === "red" && rList.length > 0) {
       const idx = nextRedCursor % rList.length;
       return {
-        nextSymbol: "O",
+        nextSide: "red",
         nextPlayerId: rList[idx],
-        blueCursor: 0,
+        blueCursor: nextBlueCursor % Math.max(1, bList.length),
         redCursor: (idx + 1) % rList.length,
       };
     }
+    if (bList.length > 0) {
+      const idx = nextBlueCursor % bList.length;
+      return {
+        nextSide: "blue",
+        nextPlayerId: bList[idx],
+        blueCursor: (idx + 1) % bList.length,
+        redCursor: nextRedCursor % Math.max(1, rList.length),
+      };
+    }
+    const idx = nextRedCursor % rList.length;
+    return {
+      nextSide: "red",
+      nextPlayerId: rList[idx],
+      blueCursor: 0,
+      redCursor: (idx + 1) % rList.length,
+    };
   }
 
-  /**
-   * 4, 8 veya 16 kişilik eleme turnuva ağacı (bracket) üretir.
-   */
   function getRoundLabel(roundNumber, totalRounds) {
     const remaining = totalRounds - roundNumber;
     if (remaining === 0) return "Final";
@@ -299,58 +297,48 @@
     }
 
     const totalRounds = Math.log2(size);
-    const boardCfg = getBoardConfig(opts.boardSize || 3, opts.winLength);
+    const boardCfg = getBoardConfig(opts.boardSize || 5);
     const matches = [];
 
     for (let round = 1; round <= totalRounds; round++) {
       const matchCount = size / Math.pow(2, round);
       for (let m = 0; m < matchCount; m++) {
         const isFirstRound = round === 1;
-        const playerX = isFirstRound ? ids[m * 2] : null;
-        const playerO = isFirstRound ? ids[m * 2 + 1] : null;
         matches.push({
           roundNumber: round,
           matchIndex: m,
           roundLabel: getRoundLabel(round, totalRounds),
-          playerXId: playerX,
-          playerOId: playerO,
+          playerXId: isFirstRound ? ids[m * 2] : null,
+          playerOId: isFirstRound ? ids[m * 2 + 1] : null,
           status: isFirstRound ? "playing" : "waiting",
           winnerId: null,
-          winnerSymbol: null,
           boardSize: boardCfg.size,
-          winLength: boardCfg.winLength,
+          winLength: 3,
           board: createEmptyBoard(boardCfg.size),
-          turnSymbol: "X",
+          turnSide: "blue",
+          blueScore: 0,
+          redScore: 0,
+          scoredLines: [],
           moveHistory: [],
         });
       }
     }
 
-    return {
-      size,
-      totalRounds,
-      matches,
-    };
+    return { size, totalRounds, matches };
   }
 
-  /**
-   * Bir turnuva maçı sonuçlandığında kazananı üst tura taşır ve üst tur hazır olduysa başlatır.
-   */
   function advanceTournamentBracket(bracket, roundNumber, matchIndex, winnerId) {
     const matches = bracket.matches.map((m) => ({ ...m }));
     const current = matches.find(
       (m) => m.roundNumber === roundNumber && m.matchIndex === matchIndex
     );
-    if (!current) {
-      return { ok: false, error: "Maç bulunamadı." };
-    }
+    if (!current) return { ok: false, error: "Maç bulunamadı." };
     if (winnerId !== current.playerXId && winnerId !== current.playerOId) {
       return { ok: false, error: "Kazanan bu maçın oyuncularından biri değil." };
     }
 
     current.status = "finished";
     current.winnerId = winnerId;
-    current.winnerSymbol = winnerId === current.playerXId ? "X" : "O";
 
     const loserId = winnerId === current.playerXId ? current.playerOId : current.playerXId;
     let championId = null;
@@ -369,224 +357,102 @@
         nextMatch[targetSlot] = winnerId;
         if (nextMatch.playerXId && nextMatch.playerOId && nextMatch.status === "waiting") {
           nextMatch.status = "playing";
-          nextMatch.turnSymbol = "X";
+          nextMatch.turnSide = "blue";
         }
         promotedMatch = nextMatch;
       }
     }
 
-    return {
-      ok: true,
-      bracket: {
-        ...bracket,
-        matches,
-      },
-      loserId,
-      championId,
-      promotedMatch,
-    };
+    return { ok: true, bracket: { ...bracket, matches }, loserId, championId, promotedMatch };
   }
 
   /**
-   * Yapay Zekâ (Bot) Hamle Hesaplayıcı
-   * - 3×3 Klasik: Hard modda kusursuz Minimax (Alpha-Beta), Medium taktiksel, Easy doğal.
-   * - 3×3 Sonsuz & 5×5 / 7×7 / 9×9: Hızlı ve güçlü sezgisel tehdit/kazanma/bloklama motoru.
+   * Gerçek X-O-X Yapay Zekâ Botu:
+   * Hem hangi kareye oynayacağını hem 'X' mi 'O' mu koyacağını ({ idx, letter }) hesaplar.
    */
-  function getEmptyIndices(board) {
-    const res = [];
-    for (let i = 0; i < board.length; i++) {
-      if (board[i] === null) res.push(i);
+  function countOpponentImmediateScoringOpportunities(board, size) {
+    let threats = 0;
+    const total = size * size;
+    for (let i = 0; i < total; i++) {
+      if (board[i] !== null) continue;
+      board[i] = "X";
+      if (findNewXoxLines(board, size, i, "X").length > 0) threats++;
+      board[i] = "O";
+      if (findNewXoxLines(board, size, i, "O").length > 0) threats++;
+      board[i] = null;
     }
-    return res;
+    return threats;
   }
 
-  function findImmediateWinningMoves(board, size, winLength, symbol, infinityMode, moveHistory) {
-    const empties = getEmptyIndices(board);
-    const winning = [];
-    for (let i = 0; i < empties.length; i++) {
-      const idx = empties[i];
-      const sim = applyMove(
-        {
-          board,
-          boardSize: size,
-          winLength,
-          infinityMode,
-          moveHistory,
-          status: "playing",
-          turnSymbol: symbol,
-        },
-        idx,
-        symbol
-      );
-      if (sim.ok && sim.status === "won" && sim.winner === symbol) {
-        winning.push(idx);
-      }
-    }
-    return winning;
-  }
-
-  function minimax3x3(board, isMaximizing, botSym, oppSym, depth, alpha, beta) {
-    const state = checkBoardState(board, 3, 3, false);
-    if (state.status === "won") {
-      return state.winner === botSym ? 10 - depth : depth - 10;
-    }
-    if (state.status === "draw") return 0;
-
-    if (isMaximizing) {
-      let best = -Infinity;
-      for (let i = 0; i < 9; i++) {
-        if (board[i] !== null) continue;
-        board[i] = botSym;
-        const val = minimax3x3(board, false, botSym, oppSym, depth + 1, alpha, beta);
-        board[i] = null;
-        if (val > best) best = val;
-        if (best > alpha) alpha = best;
-        if (beta <= alpha) break;
-      }
-      return best;
-    } else {
-      let best = Infinity;
-      for (let i = 0; i < 9; i++) {
-        if (board[i] !== null) continue;
-        board[i] = oppSym;
-        const val = minimax3x3(board, true, botSym, oppSym, depth + 1, alpha, beta);
-        board[i] = null;
-        if (val < best) best = val;
-        if (best < beta) beta = best;
-        if (beta <= alpha) break;
-      }
-      return best;
-    }
-  }
-
-  function scoreLargeBoardMove(board, idx, size, winLength, botSym, oppSym) {
-    const r0 = Math.floor(idx / size);
-    const c0 = idx % size;
-    const center = (size - 1) / 2;
-    let score = 10 - (Math.abs(r0 - center) + Math.abs(c0 - center));
-
-    const dirs = [
-      [0, 1],
-      [1, 0],
-      [1, 1],
-      [1, -1],
-    ];
-
-    function evalFor(sym, weight) {
-      let total = 0;
-      for (let d = 0; d < dirs.length; d++) {
-        const dr = dirs[d][0];
-        const dc = dirs[d][1];
-        let count = 1;
-        let openEnds = 0;
-
-        for (let dirSign of [-1, 1]) {
-          let step = 1;
-          while (step < winLength) {
-            const nr = r0 + dr * dirSign * step;
-            const nc = c0 + dc * dirSign * step;
-            if (nr < 0 || nr >= size || nc < 0 || nc >= size) break;
-            const val = board[nr * size + nc];
-            if (val === sym) {
-              count++;
-              step++;
-            } else if (val === null) {
-              openEnds++;
-              break;
-            } else {
-              break;
-            }
-          }
-        }
-
-        if (count >= winLength) {
-          total += 100000 * weight;
-        } else if (count === winLength - 1 && openEnds >= 1) {
-          total += (openEnds === 2 ? 4000 : 900) * weight;
-        } else if (count === winLength - 2 && openEnds >= 1) {
-          total += (openEnds === 2 ? 250 : 80) * weight;
-        } else if (count > 1) {
-          total += count * 15 * weight;
-        }
-      }
-      return total;
-    }
-
-    score += evalFor(botSym, 1.15);
-    score += evalFor(oppSym, 1.0);
-    return score;
-  }
-
-  function computeBotMove(state, botSymbol, difficulty) {
-    const cfg = getBoardConfig(state.boardSize || 3, state.winLength);
+  function computeBotMove(state, difficulty) {
+    const cfg = getBoardConfig(state.boardSize || 5);
     const n = cfg.size;
-    const k = cfg.winLength;
-    const infinityMode = Boolean(state.infinityMode && n === 3);
-    const board = Array.isArray(state.board) ? state.board.slice(0, n * n) : createEmptyBoard(n);
-    const history = Array.isArray(state.moveHistory) ? state.moveHistory : [];
-    const oppSymbol = botSymbol === "X" ? "O" : "X";
+    const total = n * n;
+    const board = Array.isArray(state.board) ? state.board.slice(0, total) : createEmptyBoard(n);
     const diff = difficulty || "medium";
 
-    const empties = getEmptyIndices(board);
-    if (empties.length === 0) return -1;
+    const empties = [];
+    for (let i = 0; i < total; i++) {
+      if (board[i] === null) empties.push(i);
+    }
+    if (empties.length === 0) return null;
 
-    // Easy modda %55 rastgele hamle
-    if (diff === "easy" && Math.random() < 0.55) {
-      return empties[Math.floor(Math.random() * empties.length)];
+    // Easy modda %45 rastgele hamle
+    if (diff === "easy" && Math.random() < 0.45) {
+      return {
+        idx: empties[Math.floor(Math.random() * empties.length)],
+        letter: Math.random() < 0.5 ? "X" : "O",
+      };
     }
 
-    // 1. Hemen kazanma hamlesi
-    const winMoves = findImmediateWinningMoves(board, n, k, botSymbol, infinityMode, history);
-    if (winMoves.length > 0) return winMoves[0];
+    // 1. Hemen X-O-X puanı getiren en yüksek puanlı hamleyi bul
+    let bestScoreGain = 0;
+    let bestScoringMoves = [];
 
-    // 2. Rakibin hemen kazanmasını engelle (Easy'de bazen kaçırabilir)
-    if (diff !== "easy" || Math.random() < 0.5) {
-      const blockMoves = findImmediateWinningMoves(board, n, k, oppSymbol, infinityMode, history);
-      if (blockMoves.length > 0) return blockMoves[0];
-    }
-
-    // 3. 3×3 Klasik Hard -> Kusursuz Minimax
-    if (n === 3 && !infinityMode && diff === "hard") {
-      if (empties.length === 9) return 4; // Merkez
-      let bestScore = -Infinity;
-      let bestMoves = [];
-      for (let i = 0; i < empties.length; i++) {
-        const idx = empties[i];
-        board[idx] = botSymbol;
-        const score = minimax3x3(board, false, botSymbol, oppSymbol, 0, -Infinity, Infinity);
-        board[idx] = null;
-        if (score > bestScore) {
-          bestScore = score;
-          bestMoves = [idx];
-        } else if (score === bestScore) {
-          bestMoves.push(idx);
-        }
-      }
-      return bestMoves[Math.floor(Math.random() * bestMoves.length)];
-    }
-
-    // 4. 3×3 Medium veya Sonsuz Mod -> Merkez/Köşe önceliği
-    if (n === 3) {
-      if (board[4] === null && (diff === "hard" || Math.random() < 0.7)) return 4;
-      const corners = [0, 2, 6, 8].filter((i) => board[i] === null);
-      if (corners.length > 0) return corners[Math.floor(Math.random() * corners.length)];
-      return empties[Math.floor(Math.random() * empties.length)];
-    }
-
-    // 5. Büyük tahtalar (5×5, 7×7, 9×9) -> Sezgisel skorlama
-    let bestScore = -Infinity;
-    let bestCandidates = [];
     for (let i = 0; i < empties.length; i++) {
       const idx = empties[i];
-      const sc = scoreLargeBoardMove(board, idx, n, k, botSymbol, oppSymbol);
-      if (sc > bestScore) {
-        bestScore = sc;
-        bestCandidates = [idx];
-      } else if (Math.abs(sc - bestScore) < 1) {
-        bestCandidates.push(idx);
+      for (const letter of ["X", "O"]) {
+        board[idx] = letter;
+        const pts = findNewXoxLines(board, n, idx, letter).length;
+        board[idx] = null;
+        if (pts > bestScoreGain) {
+          bestScoreGain = pts;
+          bestScoringMoves = [{ idx, letter }];
+        } else if (pts > 0 && pts === bestScoreGain) {
+          bestScoringMoves.push({ idx, letter });
+        }
       }
     }
-    return bestCandidates[Math.floor(Math.random() * bestCandidates.length)];
+
+    if (bestScoringMoves.length > 0) {
+      return bestScoringMoves[Math.floor(Math.random() * bestScoringMoves.length)];
+    }
+
+    // 2. Puan getiren hamle yoksa, rakibe en az X-O-X fırsatı bırakan güvenli hamleyi seç
+    // Büyük tahtada performans için en fazla 36 boş kareyi değerlendir
+    const sample = empties.length > 36 ? empties.slice().sort(() => Math.random() - 0.5).slice(0, 36) : empties;
+    let minRisk = Infinity;
+    let safeMoves = [];
+
+    for (let i = 0; i < sample.length; i++) {
+      const idx = sample[i];
+      for (const letter of ["X", "O"]) {
+        board[idx] = letter;
+        const risk = diff === "hard" || diff === "medium"
+          ? countOpponentImmediateScoringOpportunities(board, n)
+          : 0;
+        board[idx] = null;
+
+        if (risk < minRisk) {
+          minRisk = risk;
+          safeMoves = [{ idx, letter }];
+        } else if (risk === minRisk) {
+          safeMoves.push({ idx, letter });
+        }
+      }
+    }
+
+    return safeMoves[Math.floor(Math.random() * safeMoves.length)];
   }
 
   return {
@@ -595,8 +461,8 @@
     VALID_TOURNAMENT_SIZES,
     getBoardConfig,
     createEmptyBoard,
-    getExpiringCell,
-    checkBoardState,
+    findNewXoxLines,
+    isBoardFull,
     applyMove,
     balanceTeams,
     getNextTeamTurn,

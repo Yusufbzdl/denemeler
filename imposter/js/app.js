@@ -50,6 +50,7 @@
     viewHome: $("viewHome"),
     viewRoom: $("viewRoom"),
     topRoomSubtitle: $("topRoomSubtitle"),
+    btnHomeNav: $("btnHomeNav"),
     topProfileAvatar: $("topProfileAvatar"),
     topProfileName: $("topProfileName"),
     btnHowToPlay: $("btnHowToPlay"),
@@ -1393,6 +1394,19 @@
         await RT.leaveRoom(state.roomId);
       } catch (_) {}
       enterHomeView();
+    });
+
+    els.btnHomeNav.addEventListener("click", async () => {
+      AudioFx.playClick();
+      if (state.roomId) {
+        try {
+          await RT.leaveRoom(state.roomId);
+        } catch (_) {}
+        enterHomeView();
+      } else {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        refreshPublicRooms();
+      }
     });
 
     els.btnTheme.addEventListener("click", toggleTheme);

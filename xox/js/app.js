@@ -474,46 +474,9 @@
     }
   }
 
-  const THEMES = [
-    { id: "chalk", label: "🟢 Tahta" },
-    { id: "minimal", label: "⬛ Minimal" },
-    { id: "neon", label: "🌌 Neon" },
-  ];
-
-  function applyTheme(themeId) {
-    const valid = THEMES.find((t) => t.id === themeId) || THEMES[0];
-    document.documentElement.setAttribute("data-theme", valid.id);
-    const btn = $("themeToggleBtn");
-    if (btn) btn.textContent = valid.label;
-    try {
-      localStorage.setItem(THEME_KEY, valid.id);
-    } catch (_) {}
-    // Tema değişince (padding/border değişebileceği için) SVG çizgilerini yeniden hizala
-    requestAnimationFrame(() => {
-      ["xoxBoard", "soloBoard", "tutBoard"].forEach((id) => {
-        const b = $(id);
-        if (b && b._svgEl && b._lastScoredLines) {
-          drawScoreLines(b, b._svgEl, b._lastScoredLines);
-        }
-      });
-    });
-  }
-
   function initTheme() {
-    let saved = "chalk";
-    try {
-      saved = localStorage.getItem(THEME_KEY) || "chalk";
-    } catch (_) {}
-    if (!THEMES.some((t) => t.id === saved)) saved = "chalk";
-    applyTheme(saved);
-  }
-
-  function toggleTheme() {
-    const current = document.documentElement.getAttribute("data-theme") || "chalk";
-    const idx = THEMES.findIndex((t) => t.id === current);
-    const next = THEMES[(idx + 1) % THEMES.length];
-    applyTheme(next.id);
-    showToast(`Tema: ${next.label}`, "success");
+    // Tüm uygulama tutarlı Yeşil Kara Tahta & Tebeşir konseptinde çalışır
+    document.documentElement.setAttribute("data-theme", "chalk");
   }
 
   /* ---------------- GÖRÜNÜM GEÇİŞİ ---------------- */
@@ -1602,7 +1565,6 @@
 
   /* ---------------- OLAY BAĞLANTILARI ---------------- */
   function bindEvents() {
-    $("themeToggleBtn").addEventListener("click", toggleTheme);
     $("soundToggleBtn").addEventListener("click", () => {
       const m = AudioFX.toggleMute();
       $("soundToggleBtn").textContent = m ? "🔇" : "🔊";

@@ -11,9 +11,14 @@
 
   const STATS_KEY = "xox_arena_profile_v2";
   const THEME_KEY = "xox_arena_theme";
+  const RECONNECT_KEY = "xox_arena_last_room_v1";
+  const TUTORIAL_SEEN_KEY = "xox_arena_tutorial_seen";
 
   const state = {
     view: "home", // home | room | solo
+    activeSubpanel: null, // null | 'bot' | 'online' | 'friends'
+    friendsTab: "create", // 'create' | 'join' | 'chat'
+    botBoardSize: 5,
     quickBoardSize: 5,
     createMode: "team", // team | tournament
     selectedLetter: "X", // Oyuncunun koymak için seçtiği harf: 'X' | 'O'
@@ -28,6 +33,12 @@
     botBusyKeys: new Set(),
     timeoutBusyKeys: new Set(),
     timerInterval: null,
+    tut: {
+      step: 1, // 1 | 2 | 3 (done)
+      letter: "O",
+      board: ["X", null, "X", null, null, null, null, null, null],
+      scoredLines: [],
+    },
     // Solo (yerel bot) durumu
     solo: {
       boardSize: 5,
@@ -147,9 +158,198 @@
 
   function renderProfileSummary() {
     const p = loadProfile();
-    $("statWins").textContent = p.wins || 0;
-    $("statGames").textContent = p.games || 0;
-    $("topbarAvatar").textContent = p.avatar || "🦊";
+    const avatarEl = $("topbarAvatar");
+    const nameEl = $("topbarNameLabel");
+    if (avatarEl) avatarEl.textContent = p.avatar || "🦊";
+    if (nameEl) {
+      const saved = RT.getSavedName();
+      nameEl.textContent = saved ? saved : "Profilim";
+    }
+  }
+
+  function showScorePop(elId, text) {
+    const el = $(elId);
+    if (!el) return;
+    el.textContent = text;
+    el.classList.remove("hidden");
+    el.style.animation = "none";
+    void el.offsetWidth;
+    el.style.animation = "";
+    clearTimeout(el._hideTimer);
+    el._hideTimer = setTimeout(() => el.classList.add("hidden"), 1400);
+  }
+
+  /* ---------------- YARIM KALAN ODAYA DÖNÜŞ (RECONNECT) ---------------- */
+  function saveReconnectRoom(room, playerId) {
+    if (!room || !room.id) return;
+    try {
+      localStorage.setItem(
+        RECONNECT_KEY,
+        JSON.stringify({ roomId: room.id, code: room.code, playerId, savedAt: Date.now() })
+      );
+    } catch (_) {}
+  }
+
+  function clearReconnectRoom() {
+    try {
+      localStorage.removeItem(RECONNECT_KEY);
+    } catch (_) {}
+    $("reconnectBanner")?.classList.add("hidden");
+  }
+
+  async function checkReconnectAvailable() {
+    try {
+      const raw = localStorage.getItem(RECONNECT_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (!saved || !saved.roomId || Date.now() - saved.savedAt > 30 * 60 * 1000) {
+        clearReconnectRoom();
+        return;
+      }
+      const snap = await RT.fetchRoomSnapshot(saved.roomId, saved.playerId);
+      if (!snap || !snap.room || snap.room.status === "finished" || !snap.me) {
+        clearReconnectRoom();
+        return;
+      }
+      $("reconnectText").textContent = `🔄 Oda #${snap.room.code} hâlâ aktif. Kaldığın yerden devam et!`;
+      $("reconnectBanner").classList.remove("hidden");
+      $("reconnectJoinBtn").onclick = () => {
+        $("reconnectBanner").classList.add("hidden");
+        enterRoom(snap);
+      };
+    } catch (_) {
+      clearReconnectRoom();
+    }
+  }
+
+  /* ---------------- 20 SANİYELİK ETKİLEŞİMLİ ÖĞRETİCİ ---------------- */
+  function resetTutorial() {
+    state.tut = {
+      step: 1,
+      letter: "O",
+      board: ["X", null, "X", null, null, null, null, null, null],
+      scoredLines: [],
+    };
+    renderTutorial();
+  }
+
+  function openTutorial() {
+    resetTutorial();
+    $("tutorialModal").classList.remove("hidden");
+    try {
+      localStorage.setItem(TUTORIAL_SEEN_KEY, "1");
+    } catch (_) {}
+  }
+
+  function renderTutorial() {
+    const t = state.tut;
+    document.querySelectorAll("#tutLetterPicker .letter-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.tutLetter === t.letter);
+    });
+
+    const targetIdx = t.step === 1 ? 1 : t.step === 2 ? 5 : -1;
+    if (t.step === 1) {
+      $("tutStepBadge").textContent = "Adım 1 / 2";
+      $("tutInstruction").innerHTML = "Burada herkes hem <b>X</b> hem <b>O</b> koyabilir! <b>O</b> seçili; şimdi parlayan <b>üst orta kareye</b> bas ve ilk X-O-X'ini yap.";
+      $("tutFeedback").textContent = "";
+      $("tutDoneActions").style.display = "none";
+    } else if (t.step === 2) {
+      $("tutStepBadge").textContent = "Adım 2 / 2 • Ekstra Hamle!";
+      $("tutInstruction").innerHTML = "Harika! <b>+1 puan</b> aldığın için sıra yine sende! Şimdi <b>X</b> seçili; parlayan <b>orta sağ kareye</b> bas!";
+      $("tutDoneActions").style.display = "none";
+    } else {
+      $("tutStepBadge").textContent = "✅ Tamamlandı!";
+      $("tutInstruction").innerHTML = "Tebrikler! Tahta dolduğunda en çok <b>X-O-X</b> puanı toplayan oyuncu veya takım kazanır.";
+      $("tutDoneActions").style.display = "grid";
+    }
+
+    const boardEl = $("tutBoard");
+    const svgEl = $("tutBoardLines");
+    boardEl.dataset.renderKey = "";
+    renderBoardElement(
+      boardEl,
+      svgEl,
+      3,
+      t.board,
+      t.scoredLines,
+      t.step !== 3,
+      handleTutorialCellClick,
+      -1
+    );
+
+    if (targetIdx >= 0 && boardEl.children[targetIdx]) {
+      boardEl.children[targetIdx].classList.add("tut-target");
+    }
+  }
+
+  function handleTutorialCellClick(idx) {
+    const t = state.tut;
+    if (t.step === 1) {
+      if (idx !== 1 || t.letter !== "O") {
+        $("tutFeedback").textContent = "💡 Önce O harfini seçip parlayan üst orta kareye bas!";
+        return;
+      }
+      t.board[1] = "O";
+      t.board[4] = "O"; // 2. adım için dikey kurulum (1=O, 4=O değil -> 1=O, 4=O olmaz; 1='O' zaten üstte, 4='O' ortada olursa X-O-X için 1='X' gerekir. Daha net: 3='X', 4='O' hazır koyalım ve 5'e X koyduralım!)
+      // Düzeltilmiş 2. adım kurulumu: 2. satırda 3='X', 4='O' koyup 5'e 'X' koyduralım!
+      t.board[4] = null;
+      t.board[3] = "X";
+      t.board[4] = "O";
+      t.scoredLines.push({ cells: [0, 1, 2], side: "blue" });
+      AudioFX.playNotify();
+      $("tutFeedback").textContent = "🔥 +1 X-O-X! Tekrar sıra sende!";
+      t.step = 2;
+      t.letter = "X";
+      renderTutorial();
+      // 2. adım hedefini 5 olarak vurgula
+      const bEl = $("tutBoard");
+      if (bEl.children[7]) bEl.children[7].classList.remove("tut-target");
+      if (bEl.children[5]) bEl.children[5].classList.add("tut-target");
+      $("tutInstruction").innerHTML = "Harika! <b>+1 puan</b> aldığın için sıra yine sende! Şimdi <b>X</b> seçili; parlayan <b>orta sağ kareye</b> bas!";
+      return;
+    }
+
+    if (t.step === 2) {
+      if (idx !== 5 || t.letter !== "X") {
+        $("tutFeedback").textContent = "💡 X harfini seçip parlayan orta sağ kareye bas!";
+        return;
+      }
+      t.board[5] = "X";
+      t.scoredLines.push({ cells: [3, 4, 5], side: "blue" });
+      AudioFX.playWin();
+      $("tutFeedback").textContent = "🏆 +1 X-O-X daha! Artık hazırsın!";
+      t.step = 3;
+      renderTutorial();
+    }
+  }
+
+  /* ---------------- ANA EKRAN ALT PANELLERİ ---------------- */
+  function openSubpanel(name) {
+    state.activeSubpanel = state.activeSubpanel === name ? null : name;
+    $("panelBot").classList.toggle("hidden", state.activeSubpanel !== "bot");
+    $("panelOnline").classList.toggle("hidden", state.activeSubpanel !== "online");
+    $("panelFriends").classList.toggle("hidden", state.activeSubpanel !== "friends");
+
+    $("menuBotBtn").classList.toggle("active", state.activeSubpanel === "bot");
+    $("menuOnlineBtn").classList.toggle("active", state.activeSubpanel === "online");
+    $("menuFriendsBtn").classList.toggle("active", state.activeSubpanel === "friends");
+
+    if (state.activeSubpanel === "friends") {
+      refreshLobbyData();
+    }
+  }
+
+  function switchFriendsTab(tabName) {
+    state.friendsTab = tabName;
+    document.querySelectorAll("#friendsTabs .friends-tab").forEach((b) => {
+      b.classList.toggle("active", b.dataset.ftab === tabName);
+    });
+    $("ftabCreate").classList.toggle("hidden", tabName !== "create");
+    $("ftabJoin").classList.toggle("hidden", tabName !== "join");
+    $("ftabChat").classList.toggle("hidden", tabName !== "chat");
+    if (tabName === "join" || tabName === "chat") {
+      refreshLobbyData();
+    }
   }
 
   function renderProfileModal() {
@@ -385,6 +585,7 @@
     state.chatChannel = "room";
 
     switchView("room");
+    saveReconnectRoom(snapshot.room, state.myPlayerId);
     renderRoomState();
     startTimerLoop();
 
@@ -950,7 +1151,7 @@
         showToast("Skor berabere! Ani ölüm tekrar maçı başladı!", "success");
       } else if (res && res.points_gained > 0) {
         AudioFX.playNotify();
-        showToast(`🔥 +${res.points_gained} X-O-X Puan! Tekrar oyna!`, "success");
+        showScorePop("onlineScorePop", `🔥 +${res.points_gained} X-O-X! Tekrar sıra sende!`);
       }
       const fresh = await RT.fetchRoomSnapshot(state.roomId, state.myPlayerId);
       state.snapshot = fresh;
@@ -1053,6 +1254,7 @@
   }
 
   async function handleLeaveRoom() {
+    clearReconnectRoom();
     if (state.roomId && state.myPlayerId) {
       try {
         await RT.leaveRoom(state.roomId, state.myPlayerId);
@@ -1071,7 +1273,7 @@
     }
     const name = rawName || "Sen";
     const diff = $("soloBotDiff").value || "medium";
-    const cfg = Engine.getBoardConfig(state.quickBoardSize);
+    const cfg = Engine.getBoardConfig(state.botBoardSize);
 
     state.solo.boardSize = cfg.size;
     state.solo.difficulty = diff;
@@ -1225,7 +1427,7 @@
 
     if (res.pointsGained > 0 && s.status === "playing") {
       AudioFX.playNotify();
-      showToast(`🔥 +${res.pointsGained} X-O-X Puan! Tekrar oyna!`, "success");
+      showScorePop("soloScorePop", `🔥 +${res.pointsGained} X-O-X! Tekrar sıra sende!`);
     }
 
     if (s.status !== "playing") {
@@ -1295,6 +1497,7 @@
       }
       RT.saveName(clean);
       $("playerNameInput").value = clean;
+      renderProfileSummary();
       showToast("Profil adın güncellendi!", "success");
     });
 
@@ -1314,10 +1517,58 @@
       if (e.target === $("rulesModal")) $("rulesModal").classList.add("hidden");
     });
 
+    // 20 sn Etkileşimli Öğretici
+    $("tutorialModalBtn").addEventListener("click", openTutorial);
+    $("homeTutorialCta").addEventListener("click", openTutorial);
+    $("closeTutorialBtn").addEventListener("click", () => $("tutorialModal").classList.add("hidden"));
+    $("tutorialModal").addEventListener("click", (e) => {
+      if (e.target === $("tutorialModal")) $("tutorialModal").classList.add("hidden");
+    });
+    $("tutLetterPicker").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-tut-letter]");
+      if (!btn) return;
+      state.tut.letter = btn.dataset.tutLetter;
+      renderTutorial();
+      if (state.tut.step === 2) {
+        const bEl = $("tutBoard");
+        if (bEl.children[7]) bEl.children[7].classList.remove("tut-target");
+        if (bEl.children[5]) bEl.children[5].classList.add("tut-target");
+      }
+    });
+    $("tutReplayBtn").addEventListener("click", resetTutorial);
+    $("tutStartPlayBtn").addEventListener("click", () => {
+      $("tutorialModal").classList.add("hidden");
+      openSubpanel("bot");
+    });
+
+    // Ana Menü 3 Büyük Buton + Alt Panel Kapatma + Arkadaş Sekmeleri
+    $("menuBotBtn").addEventListener("click", () => openSubpanel("bot"));
+    $("menuOnlineBtn").addEventListener("click", () => openSubpanel("online"));
+    $("menuFriendsBtn").addEventListener("click", () => openSubpanel("friends"));
+    document.querySelectorAll("[data-close-subpanel]").forEach((btn) => {
+      btn.addEventListener("click", () => openSubpanel(null));
+    });
+    $("friendsTabs").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-ftab]");
+      if (!btn) return;
+      switchFriendsTab(btn.dataset.ftab);
+    });
+    $("reconnectDismissBtn").addEventListener("click", clearReconnectRoom);
+
+    // Bot tahta boyutu seçimi
+    $("botBoardGroup").addEventListener("click", (e) => {
+      const btn = e.target.closest(".seg-btn");
+      if (!btn) return;
+      document.querySelectorAll("#botBoardGroup .seg-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.botBoardSize = Number(btn.dataset.board) || 5;
+    });
+
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         $("profileModal").classList.add("hidden");
         $("rulesModal").classList.add("hidden");
+        $("tutorialModal").classList.add("hidden");
       }
     });
 
@@ -1678,7 +1929,11 @@
     const inviteCode = RT.normalizeCode(params.get("room"));
     if (inviteCode.length === 6) {
       $("joinCodeInput").value = inviteCode;
+      openSubpanel("friends");
+      switchFriendsTab("join");
       showToast(`Oda #${inviteCode} davet linkiyle açıldı. Adını yazıp "Katıl"a bas!`, "success");
+    } else {
+      checkReconnectAvailable();
     }
 
     switchView("home");

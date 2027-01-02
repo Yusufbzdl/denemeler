@@ -2,9 +2,9 @@
 <html lang="tr" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>XOX Arena — Hızlı 1v1, Takım Savaşı &amp; Eleme Turnuvası</title>
-  <meta name="description" content="Hızlı 1v1 eşleşme, Mavi vs Kırmızı takım savaşları (2'nin katları) ve 4/8/16 kişilik canlı eleme turnuvası ile çok oyunculu XOX Arena!" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XOX Arena — X-O-X Yap, Puan Topla!</title>
+  <meta name="description" content="X veya O seç, X-O-X yap, puan ve ekstra hamle kazan! Botla oyna, 1v1 online eşleş, Mavi-Kırmızı takım savaşı veya eleme turnuvası kur." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
@@ -22,45 +22,99 @@
       </span>
       <div class="brand-text">
         <strong>XOX Arena</strong>
-        <small>1v1 • Takım • Turnuva</small>
       </div>
     </div>
 
     <div class="topbar-actions">
-      <button class="profile-pill-btn" id="openProfileBtn" type="button" title="Oyuncu Profilini ve İstatistikleri Aç">
+      <button class="profile-pill-btn" id="openProfileBtn" type="button" title="Profilim ve İstatistikler">
         <span class="profile-pill-avatar" id="topbarAvatar">🦊</span>
-        <span class="profile-pill-stats">🏆 <b id="statWins">0</b> • ⚔️ <b id="statGames">0</b></span>
+        <span class="profile-pill-label" id="topbarNameLabel">Profilim</span>
       </button>
-      <button class="icon-btn" id="rulesModalBtn" type="button" title="Nasıl Oynanır?" aria-label="Nasıl Oynanır?">❓</button>
+      <button class="icon-btn" id="tutorialModalBtn" type="button" title="20 sn Etkileşimli Öğretici" aria-label="Öğretici">🎓</button>
+      <button class="icon-btn" id="rulesModalBtn" type="button" title="Kurallar" aria-label="Kurallar">❓</button>
       <button class="icon-btn" id="soundToggleBtn" type="button" title="Sesi aç/kapat" aria-label="Sesi aç/kapat">🔊</button>
       <button class="icon-btn" id="themeToggleBtn" type="button" title="Tema değiştir" aria-label="Tema değiştir">🌙</button>
     </div>
   </header>
 
   <main class="container">
-    <!-- ================= ANA EKRAN (HOME) ================= -->
+    <!-- ================= ANA EKRAN (SADE 3 BÜYÜK BUTON) ================= -->
     <section id="homeView" class="view active">
-      <!-- Oyuncu Kimliği -->
-      <div class="hero-card glass">
-        <div class="hero-left">
+      <div class="home-shell">
+        <div class="home-hero">
           <h1><span class="grad-text">XOX Arena</span></h1>
-          <p class="subtitle">X-O-X yap, puan topla, ekstra hamle kazan!</p>
-        </div>
-        <div class="player-name-box">
-          <label for="playerNameInput">Oyuncu Adın</label>
-          <input id="playerNameInput" type="text" maxlength="24" placeholder="Adını yaz..." autocomplete="nickname" />
-        </div>
-      </div>
+          <p class="subtitle">İstediğin harfi seç, <strong>X-O-X</strong> yap, puan ve ekstra hamle kazan.</p>
 
-      <!-- Ana Modlar Izgarası -->
-      <div class="home-grid">
-        <!-- 1. HIZLI EŞLEŞME (1v1) & TEK OYUNCULU -->
-        <article class="card glass card-quick">
-          <div class="card-head">
-            <span class="pill pill-cyan">⚡ 1v1 &amp; Tek Oyunculu</span>
-            <h2>Hızlı Oyun</h2>
+          <div class="home-name-bar glass">
+            <label for="playerNameInput" class="sr-only">Oyuncu Adın</label>
+            <input id="playerNameInput" type="text" maxlength="24" placeholder="Oyuncu adını yaz..." autocomplete="nickname" />
+            <button id="homeTutorialCta" class="btn btn-ghost btn-sm" type="button">🎓 20 sn Öğretici</button>
           </div>
+        </div>
 
+        <!-- 3 Büyük Ana Buton -->
+        <div class="main-menu-grid">
+          <button type="button" class="menu-card glass menu-bot" id="menuBotBtn">
+            <span class="menu-icon">🤖</span>
+            <strong>Botla Oyna</strong>
+            <small>Tek başına hemen pratik yap</small>
+          </button>
+
+          <button type="button" class="menu-card glass menu-online" id="menuOnlineBtn">
+            <span class="menu-icon">⚡</span>
+            <strong>Online Eşleş</strong>
+            <small>1v1 hızlı rakip bul</small>
+          </button>
+
+          <button type="button" class="menu-card glass menu-friends" id="menuFriendsBtn">
+            <span class="menu-icon">👥</span>
+            <strong>Arkadaşlarla Oyna</strong>
+            <small>Takım savaşı &amp; Eleme turnuvası</small>
+          </button>
+        </div>
+
+        <!-- Bağlantı Kopması / Yarım Kalan Oda Şeridi -->
+        <div id="reconnectBanner" class="reconnect-banner glass hidden">
+          <span id="reconnectText">Yarım kalan bir odan var.</span>
+          <div class="reconnect-actions">
+            <button id="reconnectJoinBtn" class="btn btn-primary btn-sm" type="button">🔄 Odaya Dön</button>
+            <button id="reconnectDismissBtn" class="btn btn-ghost btn-sm" type="button">Kapat</button>
+          </div>
+        </div>
+
+        <!-- Seçilen Alt Panel: BOTLA OYNA -->
+        <section id="panelBot" class="subpanel glass hidden">
+          <div class="card-head-inline">
+            <h2>🤖 Botla Oyna</h2>
+            <button type="button" class="btn btn-ghost btn-xs" data-close-subpanel>← Geri</button>
+          </div>
+          <div class="form-grid">
+            <div class="form-row">
+              <label>Tahta Boyutu</label>
+              <div class="seg-group" id="botBoardGroup">
+                <button type="button" class="seg-btn" data-board="3">3×3</button>
+                <button type="button" class="seg-btn active" data-board="5">5×5</button>
+                <button type="button" class="seg-btn" data-board="7">7×7</button>
+              </div>
+            </div>
+            <div class="form-row">
+              <label for="soloBotDiff">Zorluk</label>
+              <select id="soloBotDiff" class="input-select">
+                <option value="easy">Kolay</option>
+                <option value="medium" selected>Orta</option>
+                <option value="hard">Zor</option>
+              </select>
+            </div>
+          </div>
+          <button id="playSoloBotBtn" class="btn btn-primary btn-lg btn-block" type="button">▶ Oyuna Başla</button>
+        </section>
+
+        <!-- Seçilen Alt Panel: ONLINE EŞLEŞ -->
+        <section id="panelOnline" class="subpanel glass hidden">
+          <div class="card-head-inline">
+            <h2>⚡ Online Eşleş (1v1)</h2>
+            <button type="button" class="btn btn-ghost btn-xs" data-close-subpanel>← Geri</button>
+          </div>
           <div class="form-row">
             <label>Tahta Boyutu</label>
             <div class="seg-group" id="quickBoardGroup">
@@ -69,128 +123,117 @@
               <button type="button" class="seg-btn" data-board="7">7×7</button>
             </div>
           </div>
+          <button id="quickMatchBtn" class="btn btn-primary btn-lg btn-block" type="button">⚡ Rakip Bul</button>
+        </section>
 
-          <button id="quickMatchBtn" class="btn btn-primary btn-lg btn-block" type="button">
-            ⚡ Hızlı 1v1 Eşleş
-          </button>
-
-          <div class="divider"><span>veya bota karşı</span></div>
-
-          <div class="bot-quick-row">
-            <select id="soloBotDiff" class="input-select" aria-label="Bot zorluğu">
-              <option value="easy">🤖 Kolay Bot</option>
-              <option value="medium" selected>🤖 Orta Bot</option>
-              <option value="hard">🤖 Zor Bot</option>
-            </select>
-            <button id="playSoloBotBtn" class="btn btn-secondary" type="button">Tek Oyna</button>
-          </div>
-        </article>
-
-        <!-- 2. ÇOK OYUNCULU LOBİ KUR (TAKIM & TURNUVA) -->
-        <article class="card glass card-lobby">
-          <div class="card-head">
-            <span class="pill pill-gold">🏟️ Çok Oyunculu</span>
-            <h2>Lobi Kur</h2>
-          </div>
-
-          <div class="mode-tabs" id="createModeTabs">
-            <button type="button" class="mode-tab active" data-mode="team">
-              🔵🔴 Takım
-              <small>Mavi vs Kırmızı</small>
-            </button>
-            <button type="button" class="mode-tab" data-mode="tournament">
-              🏆 Turnuva
-              <small>4 / 8 / 16 Kişi</small>
-            </button>
-          </div>
-
-          <div class="form-grid">
-            <div class="form-row">
-              <label for="createMaxPlayers">Oyuncu Sayısı</label>
-              <select id="createMaxPlayers" class="input-select"></select>
-            </div>
-
-            <div class="form-row">
-              <label for="createBoardSize">Tahta Boyutu</label>
-              <select id="createBoardSize" class="input-select">
-                <option value="3">3×3</option>
-                <option value="5" selected>5×5</option>
-                <option value="7">7×7</option>
-                <option value="9">9×9</option>
-              </select>
-            </div>
-
-            <div class="form-row">
-              <label for="createTurnSeconds">Hamle Süresi</label>
-              <select id="createTurnSeconds" class="input-select">
-                <option value="10">10 sn</option>
-                <option value="15" selected>15 sn</option>
-                <option value="20">20 sn</option>
-                <option value="25">25 sn</option>
-              </select>
-            </div>
-
-            <div class="form-row">
-              <label for="createRoomPassword">Şifre (Opsiyonel)</label>
-              <input id="createRoomPassword" type="text" maxlength="20" placeholder="Herkese açık" />
-            </div>
-          </div>
-
-          <button id="createLobbyBtn" class="btn btn-gold btn-lg btn-block" type="button">
-            🚀 Lobi Oluştur
-          </button>
-        </article>
-      </div>
-
-      <!-- 3. KODLA KATIL + CANLI AÇIK ODALAR + GENEL SOHBET -->
-      <div class="lower-grid">
-        <article class="card glass">
+        <!-- Seçilen Alt Panel: ARKADAŞLARLA OYNA -->
+        <section id="panelFriends" class="subpanel glass hidden">
           <div class="card-head-inline">
-            <h3>🚪 Odaya Katıl &amp; Açık Lobiler</h3>
-            <button id="refreshRoomsBtn" class="btn btn-ghost btn-sm" type="button">↻ Yenile</button>
+            <h2>👥 Arkadaşlarla Oyna</h2>
+            <button type="button" class="btn btn-ghost btn-xs" data-close-subpanel>← Geri</button>
           </div>
 
-          <form id="joinCodeForm" class="join-code-form">
-            <input id="joinCodeInput" type="text" inputmode="numeric" maxlength="6" placeholder="6 haneli oda kodu" />
-            <input id="joinPassInput" type="text" maxlength="20" placeholder="Şifre (varsa)" />
-            <button class="btn btn-primary" type="submit">Katıl</button>
-          </form>
+          <div class="friends-tabs" id="friendsTabs">
+            <button type="button" class="friends-tab active" data-ftab="create">🚀 Lobi Kur</button>
+            <button type="button" class="friends-tab" data-ftab="join">🚪 Katıl &amp; Odalar</button>
+            <button type="button" class="friends-tab" data-ftab="chat">💬 Sohbet</button>
+          </div>
 
-          <div id="openRoomsList" class="rooms-list">
-            <div class="empty-state">Açık odalar yükleniyor...</div>
-          </div>
-        </article>
+          <!-- Sekme 1: Lobi Kur -->
+          <div id="ftabCreate" class="ftab-pane">
+            <div class="mode-tabs" id="createModeTabs">
+              <button type="button" class="mode-tab active" data-mode="team">
+                🔵🔴 Takım Savaşı
+                <small>Mavi vs Kırmızı</small>
+              </button>
+              <button type="button" class="mode-tab" data-mode="tournament">
+                🏆 Eleme Turnuvası
+                <small>4 / 8 / 16 Kişi</small>
+              </button>
+            </div>
 
-        <article class="card glass chat-card">
-          <div class="card-head-inline">
-            <h3>💬 Genel Lobi Sohbeti</h3>
-            <span class="live-dot" title="Sohbet geçmişi her 1 saatte otomatik temizlenir">🧹 1 saatte yenilenir</span>
+            <div class="form-grid">
+              <div class="form-row">
+                <label for="createMaxPlayers">Oyuncu Sayısı</label>
+                <select id="createMaxPlayers" class="input-select"></select>
+              </div>
+              <div class="form-row">
+                <label for="createBoardSize">Tahta Boyutu</label>
+                <select id="createBoardSize" class="input-select">
+                  <option value="3">3×3</option>
+                  <option value="5" selected>5×5</option>
+                  <option value="7">7×7</option>
+                </select>
+              </div>
+              <div class="form-row">
+                <label for="createTurnSeconds">Hamle Süresi</label>
+                <select id="createTurnSeconds" class="input-select">
+                  <option value="10">10 sn</option>
+                  <option value="15" selected>15 sn</option>
+                  <option value="20">20 sn</option>
+                </select>
+              </div>
+            </div>
+
+            <details class="advanced-box">
+              <summary>⚙️ Gelişmiş Ayarlar</summary>
+              <div class="form-row" style="margin-top:10px;">
+                <label for="createRoomPassword">Oda Şifresi (İsteğe bağlı)</label>
+                <input id="createRoomPassword" type="text" maxlength="20" placeholder="Boşsa herkese açık" />
+              </div>
+            </details>
+
+            <button id="createLobbyBtn" class="btn btn-gold btn-lg btn-block" type="button">🚀 Lobi Oluştur</button>
           </div>
-          <div id="lobbyChatMessages" class="chat-messages">
-            <div class="empty-state">Henüz mesaj yok. Selam ver veya oda kodunu paylaş!</div>
+
+          <!-- Sekme 2: Katıl & Açık Odalar -->
+          <div id="ftabJoin" class="ftab-pane hidden">
+            <form id="joinCodeForm" class="join-code-form">
+              <input id="joinCodeInput" type="text" inputmode="numeric" maxlength="6" placeholder="6 haneli oda kodu" />
+              <input id="joinPassInput" type="text" maxlength="20" placeholder="Şifre (varsa)" />
+              <button class="btn btn-primary" type="submit">Katıl</button>
+            </form>
+
+            <div class="card-head-inline">
+              <span class="hint">Açık Lobiler</span>
+              <button id="refreshRoomsBtn" class="btn btn-ghost btn-xs" type="button">↻ Yenile</button>
+            </div>
+            <div id="openRoomsList" class="rooms-list">
+              <div class="empty-state">Açık oda bulunamadı.</div>
+            </div>
           </div>
-          <form id="lobbyChatForm" class="chat-form">
-            <input id="lobbyChatInput" type="text" maxlength="200" placeholder="Mesaj yaz..." autocomplete="off" />
-            <button class="btn btn-primary btn-sm" type="submit">Gönder</button>
-          </form>
-        </article>
+
+          <!-- Sekme 3: Genel Sohbet (İsteğe bağlı açılır) -->
+          <div id="ftabChat" class="ftab-pane hidden">
+            <div class="card-head-inline">
+              <span class="hint">Genel Lobi Sohbeti</span>
+              <span class="chat-ttl-badge" title="Sohbet her 1 saatte otomatik yenilenir">🧹 1 saatte yenilenir</span>
+            </div>
+            <div id="lobbyChatMessages" class="chat-messages">
+              <div class="empty-state">Henüz mesaj yok.</div>
+            </div>
+            <form id="lobbyChatForm" class="chat-form">
+              <input id="lobbyChatInput" type="text" maxlength="200" placeholder="Mesaj yaz..." autocomplete="off" />
+              <button class="btn btn-primary btn-sm" type="submit">Gönder</button>
+            </form>
+          </div>
+        </section>
       </div>
     </section>
 
     <!-- ================= ODA & OYUN EKRANI (ROOM) ================= -->
     <section id="roomView" class="view">
-      <!-- Oda Üst Bilgi Şeridi -->
       <div class="room-header glass">
         <div class="room-meta">
-          <span class="pill" id="roomModeBadge">Takım Savaşı</span>
+          <span class="pill" id="roomModeBadge">Takım</span>
           <div class="room-code-wrap">
             <span>Oda:</span>
             <strong id="roomCodeText">------</strong>
-            <button id="copyCodeBtn" class="btn btn-ghost btn-xs" type="button" title="Kodu kopyala">📋 Kopyala</button>
-            <button id="shareLinkBtn" class="btn btn-ghost btn-xs" type="button" title="Davet linki">🔗 Link</button>
-            <button id="shareWhatsappBtn" class="btn btn-ghost btn-xs" type="button" title="WhatsApp ile paylaş">📲 WhatsApp</button>
+            <button id="copyCodeBtn" class="btn btn-ghost btn-xs" type="button">📋 Kopyala</button>
+            <button id="shareLinkBtn" class="btn btn-ghost btn-xs" type="button">🔗 Link</button>
+            <button id="shareWhatsappBtn" class="btn btn-ghost btn-xs" type="button">📲 WhatsApp</button>
           </div>
-          <span class="meta-chip" id="roomBoardInfo">5×5 • 4'lü</span>
+          <span class="meta-chip" id="roomBoardInfo">5×5</span>
           <span class="meta-chip" id="roomPlayersCount">1 / 4</span>
         </div>
 
@@ -209,9 +252,9 @@
           <div class="bot-fallback-box">
             <div class="bot-quick-row">
               <select id="quickWaitBotDiff" class="input-select">
-                <option value="easy">🤖 Kolay Bot</option>
-                <option value="medium" selected>🤖 Orta Bot</option>
-                <option value="hard">🤖 Zor Bot</option>
+                <option value="easy">Kolay Bot</option>
+                <option value="medium" selected>Orta Bot</option>
+                <option value="hard">Zor Bot</option>
               </select>
               <button id="startQuickBotBtn" class="btn btn-gold" type="button">🤖 Botla Başla</button>
             </div>
@@ -228,31 +271,30 @@
                   <option value="3">3×3</option>
                   <option value="5">5×5</option>
                   <option value="7">7×7</option>
-                  <option value="9">9×9</option>
                 </select>
               </label>
-              <button id="autoBalanceBtn" class="btn btn-secondary btn-sm" type="button">⚖️ Otomatik Dengele</button>
-              <button id="teamFillBotsBtn" class="btn btn-secondary btn-sm" type="button">🤖 Boşları Botla Doldur</button>
+              <button id="autoBalanceBtn" class="btn btn-secondary btn-sm" type="button">⚖️ Dengele</button>
+              <button id="teamFillBotsBtn" class="btn btn-secondary btn-sm" type="button">🤖 Botla Doldur</button>
             </div>
-            <button id="startTeamGameBtn" class="btn btn-primary" type="button">🚀 Takım Savaşını Başlat</button>
+            <button id="startTeamGameBtn" class="btn btn-primary" type="button">🚀 Başlat</button>
           </div>
 
           <div class="teams-grid">
             <div class="team-column team-blue glass">
               <div class="team-header">
-                <h3>🔵 Mavi Takım <span class="sym-badge sym-x">X</span></h3>
+                <h3>🔵 Mavi Takım</h3>
                 <span class="team-cap" id="blueCapText">0 / 2</span>
               </div>
-              <button id="joinBlueBtn" class="btn btn-blue btn-sm btn-block" type="button">🔵 Mavi Takıma Geç</button>
+              <button id="joinBlueBtn" class="btn btn-blue btn-sm btn-block" type="button">Maviye Geç</button>
               <ul id="bluePlayersList" class="player-list"></ul>
             </div>
 
             <div class="team-column team-red glass">
               <div class="team-header">
-                <h3>🔴 Kırmızı Takım <span class="sym-badge sym-o">O</span></h3>
+                <h3>🔴 Kırmızı Takım</h3>
                 <span class="team-cap" id="redCapText">0 / 2</span>
               </div>
-              <button id="joinRedBtn" class="btn btn-red btn-sm btn-block" type="button">🔴 Kırmızı Takıma Geç</button>
+              <button id="joinRedBtn" class="btn btn-red btn-sm btn-block" type="button">Kırmızıya Geç</button>
               <ul id="redPlayersList" class="player-list"></ul>
             </div>
           </div>
@@ -262,10 +304,10 @@
         <div id="tournamentLobbyPanel" class="hidden">
           <div class="host-controls glass" id="tournamentHostBar">
             <div class="host-controls-left">
-              <span class="pill pill-gold" id="tournamentSlotInfo">Katılımcılar: 1 / 4</span>
-              <button id="tournFillBotsBtn" class="btn btn-secondary btn-sm" type="button">🤖 Eksikleri Botla Doldur</button>
+              <span class="pill pill-gold" id="tournamentSlotInfo">1 / 4</span>
+              <button id="tournFillBotsBtn" class="btn btn-secondary btn-sm" type="button">🤖 Botla Doldur</button>
             </div>
-            <button id="startTournamentBtn" class="btn btn-gold" type="button">🏆 Turnuvayı Başlat</button>
+            <button id="startTournamentBtn" class="btn btn-gold" type="button">🏆 Başlat</button>
           </div>
 
           <div class="glass tournament-roster-card">
@@ -275,26 +317,23 @@
         </div>
       </div>
 
-      <!-- AKTİF OYUN & TURNUVA SAHNESİ (PLAYING / FINISHED) -->
+      <!-- AKTİF OYUN & TURNUVA SAHNESİ -->
       <div id="gameStage" class="stage hidden">
-        <!-- Turnuva Ağacı (Sadece turnuva modunda) -->
         <div id="bracketSection" class="glass bracket-section hidden">
           <div class="card-head-inline">
-            <h3>🏆 Canlı Turnuva Ağacı</h3>
-            <span class="hint">İzlemek istediğiniz maça tıklayabilirsiniz</span>
+            <h3>🏆 Turnuva Ağacı</h3>
+            <span class="hint">İzlemek için maça tıkla</span>
           </div>
           <div id="bracketTree" class="bracket-tree"></div>
         </div>
 
         <div class="game-layout">
-          <!-- Sol / Orta: Tahta ve Sıra Bilgisi -->
           <div class="board-column glass">
             <div id="spectatorBanner" class="spectator-banner hidden">
-              <span>👁️ Canlı İzleyici Modundasınız</span>
-              <button id="spectatorLeaveBtn" class="btn btn-ghost btn-xs" type="button">🚪 Lobiden Çık</button>
+              <span>👁️ Canlı İzleyici Modu</span>
+              <button id="spectatorLeaveBtn" class="btn btn-ghost btn-xs" type="button">🚪 Çık</button>
             </div>
 
-            <!-- Maç Başlığı (Kim vs Kim + Canlı X-O-X Skoru) -->
             <div class="match-banner" id="matchBanner">
               <div class="side-pill side-x" id="sideXBox">
                 <span class="side-dot dot-blue"></span>
@@ -303,7 +342,7 @@
               </div>
               <div class="vs-box">
                 <span id="matchRoundBadge">1v1</span>
-                <div class="timer-pill" id="turnTimerText">20s</div>
+                <div class="timer-pill" id="turnTimerText">15s</div>
               </div>
               <div class="side-pill side-o" id="sideOBox">
                 <span class="side-score score-red" id="sideOScore">0</span>
@@ -312,13 +351,11 @@
               </div>
             </div>
 
-            <!-- Sıra Göstergesi & Süre Çubuğu -->
             <div class="turn-status-bar">
               <div id="turnStatusText" class="turn-text">Sıra bekleniyor...</div>
               <div class="timer-track"><div id="timerFill" class="timer-fill"></div></div>
             </div>
 
-            <!-- Kullanıcının Koyacağı Harf Seçicisi (X veya O) -->
             <div class="letter-picker" id="onlineLetterPicker">
               <span class="letter-picker-label">Harf Seç:</span>
               <div class="letter-picker-btns">
@@ -327,15 +364,14 @@
               </div>
             </div>
 
-            <!-- Dinamik XOX Tahtası + Puan Çizgileri -->
             <div class="board-wrap">
               <div class="board-stage">
                 <div id="xoxBoard" class="xox-board" style="--board-size: 5;"></div>
                 <svg id="xoxBoardLines" class="board-lines-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+                <div id="onlineScorePop" class="score-pop hidden"></div>
               </div>
             </div>
 
-            <!-- Maç / Oyun Sonu Aksiyonları -->
             <div id="matchResultBar" class="result-bar hidden">
               <h3 id="resultHeadline">🏆 Kazanan!</h3>
               <p id="resultSubtext"></p>
@@ -343,7 +379,6 @@
             </div>
           </div>
 
-          <!-- Sağ Panel: Sıra / Takım Listesi & Sohbet -->
           <aside class="side-column">
             <div class="glass side-card" id="activeRosterCard">
               <h3 id="activeRosterTitle">👥 Oyuncular</h3>
@@ -376,15 +411,15 @@
       </div>
     </section>
 
-    <!-- ================= TEK OYUNCULU (YEREL BOT) EKRANI ================= -->
+    <!-- ================= TEK OYUNCULU (BOT) EKRANI ================= -->
     <section id="soloView" class="view">
       <div class="room-header glass">
         <div class="room-meta">
-          <span class="pill pill-cyan">🤖 Tek Oyunculu</span>
-          <span class="meta-chip" id="soloModeInfo">3×3 • Orta Bot</span>
+          <span class="pill pill-cyan">🤖 Botla Oyna</span>
+          <span class="meta-chip" id="soloModeInfo">5×5 • Orta</span>
         </div>
         <div class="room-actions">
-          <button id="soloRestartBtn" class="btn btn-secondary btn-sm" type="button">🔁 Yeniden</button>
+          <button id="soloRestartBtn" class="btn btn-secondary btn-sm" type="button">🔁 Rövanş</button>
           <button id="soloExitBtn" class="btn btn-danger btn-sm" type="button">← Ana Ekran</button>
         </div>
       </div>
@@ -407,7 +442,7 @@
         </div>
 
         <div class="turn-status-bar">
-          <div id="soloTurnText" class="turn-text">Senin sıran — X veya O seçip bir kareye bas!</div>
+          <div id="soloTurnText" class="turn-text">Senin sıran!</div>
         </div>
 
         <div class="letter-picker" id="soloLetterPicker">
@@ -422,13 +457,14 @@
           <div class="board-stage">
             <div id="soloBoard" class="xox-board" style="--board-size: 5;"></div>
             <svg id="soloBoardLines" class="board-lines-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <div id="soloScorePop" class="score-pop hidden"></div>
           </div>
         </div>
 
         <div id="soloResultBar" class="result-bar hidden">
           <h3 id="soloResultHeadline"></h3>
           <div class="result-actions">
-            <button id="soloPlayAgainBtn" class="btn btn-primary" type="button">🔁 Tekrar Oyna</button>
+            <button id="soloPlayAgainBtn" class="btn btn-primary" type="button">🔁 Rövanş</button>
             <button id="soloBackHomeBtn" class="btn btn-ghost" type="button">🏠 Ana Ekran</button>
           </div>
         </div>
@@ -440,11 +476,48 @@
   <div id="eliminatedModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="elimTitle">
     <div class="modal-card glass">
       <div class="modal-icon">💔</div>
-      <h2 id="elimTitle">Bu Turda Elendin!</h2>
-      <p>Maçını kaybettin ama turnuva hâlâ devam ediyor. Diğer maçları ve Finali canlı izlemek ister misin?</p>
+      <h2 id="elimTitle">Bu Turda Elendin</h2>
+      <p>Turnuva devam ediyor. Diğer maçları canlı izlemek ister misin?</p>
       <div class="modal-actions">
         <button id="elimWatchBtn" class="btn btn-primary btn-lg" type="button">👁️ Canlı İzle</button>
-        <button id="elimLeaveBtn" class="btn btn-danger btn-lg" type="button">🚪 Lobiden Çık</button>
+        <button id="elimLeaveBtn" class="btn btn-danger btn-lg" type="button">🚪 Çık</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 20 Saniyelik Etkileşimli Öğretici Modalı -->
+  <div id="tutorialModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="tutTitle">
+    <div class="modal-card modal-wide glass">
+      <div class="modal-header-row">
+        <h2 id="tutTitle">🎓 20 Saniyede X-O-X Öğren</h2>
+        <button id="closeTutorialBtn" class="icon-btn" type="button" aria-label="Kapat">✕</button>
+      </div>
+
+      <div class="tut-step-badge" id="tutStepBadge">Adım 1 / 2</div>
+      <p class="tut-instruction" id="tutInstruction">
+        Bu oyunda herkes hem <b>X</b> hem <b>O</b> koyabilir! Aşağıdan <b>O</b> harfini seç ve parlayan orta kareye bas.
+      </p>
+
+      <div class="letter-picker" id="tutLetterPicker">
+        <span class="letter-picker-label">Harf Seç:</span>
+        <div class="letter-picker-btns">
+          <button type="button" class="letter-btn letter-x" data-tut-letter="X">X</button>
+          <button type="button" class="letter-btn letter-o active" data-tut-letter="O">O</button>
+        </div>
+      </div>
+
+      <div class="tut-board-wrap">
+        <div class="board-stage tut-stage">
+          <div id="tutBoard" class="xox-board" style="--board-size: 3;"></div>
+          <svg id="tutBoardLines" class="board-lines-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+        </div>
+      </div>
+
+      <div id="tutFeedback" class="tut-feedback"></div>
+
+      <div class="modal-actions" id="tutDoneActions" style="display:none;">
+        <button id="tutReplayBtn" class="btn btn-secondary" type="button">🔁 Tekrar Dene</button>
+        <button id="tutStartPlayBtn" class="btn btn-primary" type="button">🚀 Anladım, Oyna!</button>
       </div>
     </div>
   </div>
@@ -453,14 +526,14 @@
   <div id="profileModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
     <div class="modal-card modal-wide glass">
       <div class="modal-header-row">
-        <h2 id="profileModalTitle">👤 Oyuncu Profili</h2>
+        <h2 id="profileModalTitle">👤 Profilim</h2>
         <button id="closeProfileBtn" class="icon-btn" type="button" aria-label="Kapat">✕</button>
       </div>
 
       <div class="profile-identity">
         <div class="profile-avatar-preview" id="profileAvatarPreview">🦊</div>
         <div class="profile-name-edit">
-          <label for="profileNameInput">Oyuncu Adı (Argo filtreli)</label>
+          <label for="profileNameInput">Oyuncu Adı</label>
           <div class="profile-name-row">
             <input id="profileNameInput" type="text" maxlength="24" placeholder="Oyuncu adın" />
             <button id="saveProfileNameBtn" class="btn btn-primary btn-sm" type="button">Kaydet</button>
@@ -495,47 +568,43 @@
       </div>
 
       <div class="profile-section">
-        <h3>🏅 Başarımlar</h3>
+        <h3>🏅 Başarılar</h3>
         <div id="profileBadges" class="badges-grid"></div>
       </div>
 
       <div class="profile-section">
         <div class="card-head-inline">
           <h3>📜 Son Maçlar</h3>
-          <button id="resetStatsBtn" class="btn btn-ghost btn-xs" type="button">🗑️ İstatistikleri Sıfırla</button>
+          <button id="resetStatsBtn" class="btn btn-ghost btn-xs" type="button">🗑️ Sıfırla</button>
         </div>
         <ul id="profileHistoryList" class="history-list"></ul>
       </div>
     </div>
   </div>
 
-  <!-- Nasıl Oynanır / Kurallar Modalı -->
+  <!-- Kurallar Modalı -->
   <div id="rulesModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="rulesModalTitle">
     <div class="modal-card modal-wide glass">
       <div class="modal-header-row">
-        <h2 id="rulesModalTitle">❓ XOX Arena Kuralları</h2>
+        <h2 id="rulesModalTitle">❓ Kurallar</h2>
         <button id="closeRulesBtn" class="icon-btn" type="button" aria-label="Kapat">✕</button>
       </div>
       <div class="rules-list">
         <div class="rule-item">
-          <strong>1. X veya O Seç &amp; Yerleştir</strong>
-          <p>Sıran geldiğinde tahtanın üstünden <b>X</b> veya <b>O</b> harfini seç (klavyede X/O tuşu da çalışır) ve boş bir kareye bas.</p>
+          <strong>1. İstediğin Harfi Seç (X veya O)</strong>
+          <p>Sıran geldiğinde hem <b>X</b> hem <b>O</b> koyabilirsin. Klavyede X veya O tuşuna basarak da hızlıca değiştirebilirsin.</p>
         </div>
         <div class="rule-item">
-          <strong>2. X-O-X Yap = +1 Puan + Ekstra Hak!</strong>
-          <p>Yatay, dikey veya çapraz <b>X-O-X</b> oluşturduğunda her üçlü için <b>+1 puan</b> alırsın ve <b>tekrar oynama hakkı</b> kazanırsın.</p>
+          <strong>2. X-O-X Yap = +1 Puan + Ekstra Hamle</strong>
+          <p>Yatay, dikey veya çapraz <b>X-O-X</b> tamamladığında her üçlü için <b>+1 puan</b> alır ve tekrar oynarsın.</p>
         </div>
         <div class="rule-item">
-          <strong>3. Tahta Dolunca En Çok Puan Alan Kazanır</strong>
-          <p>Tüm kareler dolduğunda en yüksek X-O-X puanına sahip oyuncu veya takım maçı kazanır. Turnuvada eşitlik olursa otomatik <b>Ani Ölüm</b> tekrar maçı başlar.</p>
+          <strong>3. En Yüksek Puan Kazanır</strong>
+          <p>Tahta dolduğunda en çok X-O-X yapan oyuncu veya takım kazanır. Turnuvada eşitlikte ani ölüm tekrar maçı başlar.</p>
         </div>
         <div class="rule-item">
-          <strong>4. Takım Savaşı &amp; Eleme Turnuvası</strong>
-          <p><b>Takım Lobisinde</b> Mavi vs Kırmızı (2'nin katları) sırayla oynar. <b>Turnuvada</b> (4/8/16 kişi) kazananlar üst tura çıkar, elenenler canlı izleyici olabilir veya çıkabilir.</p>
-        </div>
-        <div class="rule-item">
-          <strong>5. Temiz Topluluk Kuralı</strong>
-          <p>İsimlerde ve sohbette argo/küfür otomatik engellenir. Sohbet geçmişi her <b>1 saatte bir</b> otomatik silinip yenilenir.</p>
+          <strong>4. Takım &amp; Turnuva</strong>
+          <p>Takım modunda Mavi vs Kırmızı sırayla oynar. Turnuvada kazananlar üst tura yükselir, elenenler canlı izleyebilir veya çıkabilir.</p>
         </div>
       </div>
     </div>

@@ -34,6 +34,8 @@
     timeoutBusyKeys: new Set(),
     timerInterval: null,
     landscapeOverride: null, // null (auto) | true (force) | false (off)
+    isTypingInput: false,
+    lastLandscapeActive: false,
     tut: {
       step: 1, // 1 | 2 | 3 (done)
       letter: "O",
@@ -169,10 +171,11 @@
     }
   }
 
-  function showScorePop(elId, points, side, comboBonus) {
+  function showScorePop(elId, points, side, comboBonus, prefixLabel) {
     const el = $(elId);
     if (!el || !points) return;
-    const text = comboBonus > 0 ? `+${points} 🔥5x` : `+${points}`;
+    const prefix = prefixLabel ? `${prefixLabel} ` : "";
+    const text = comboBonus > 0 ? `${prefix}+${points} 🔥5x` : `${prefix}+${points}`;
     el.textContent = text;
     el.className = `score-pop ${side === "red" ? "red" : "blue"}`;
     el.style.animation = "none";
@@ -182,7 +185,7 @@
     el._hideTimer = setTimeout(() => el.classList.add("hidden"), 1050);
   }
 
-  /* ---------------- TOMBALA TARZI OTOMATİK YATAY EKRAN ---------------- */
+  /* ---------------- TOMBALA TARZI OTOMATİK YATAY EKRAN (KLAVYE & BİLDİRİM DOSTU) ---------------- */
   function isActiveGameScreen() {
     if (state.view === "solo") return true;
     if (state.view === "room" && state.snapshot && state.snapshot.room && state.snapshot.room.status !== "waiting") {
@@ -191,34 +194,41 @@
     return false;
   }
 
-  function syncLandscapeMode() {
+  function syncLandscapeMode(forceRedraw) {
     const inGame = isActiveGameScreen();
-    const isPortraitMobile = window.innerWidth <= 860 && window.innerHeight > window.innerWidth;
+    const isPortraitViewport = window.innerHeight > window.innerWidth;
+    const isMobileWidth = Math.min(window.innerWidth, window.innerHeight) <= 860;
     const rotBtn = $("rotateToggleBtn");
     if (rotBtn) rotBtn.classList.toggle("hidden", !inGame);
 
     let shouldForce = false;
-    if (inGame && isPortraitMobile) {
+    // Mesaj/isim yazarken telefon fiziksel dikse dik, yataysa yatay kalır (force-landscape geçici durur)
+    if (inGame && isMobileWidth && isPortraitViewport && !state.isTypingInput) {
       shouldForce = state.landscapeOverride === null ? true : Boolean(state.landscapeOverride);
     }
 
-    document.body.classList.toggle("force-landscape", shouldForce);
-    if (shouldForce) {
-      document.documentElement.style.setProperty("--fl-w", `${window.innerHeight}px`);
-      document.documentElement.style.setProperty("--fl-h", `${window.innerWidth}px`);
-    } else {
-      document.documentElement.style.removeProperty("--fl-w");
-      document.documentElement.style.removeProperty("--fl-h");
-    }
+    const changed = shouldForce !== state.lastLandscapeActive;
+    state.lastLandscapeActive = shouldForce;
 
-    requestAnimationFrame(() => {
-      ["xoxBoard", "soloBoard"].forEach((id) => {
-        const b = $(id);
-        if (b && b._svgEl && b._lastScoredLines) {
-          drawScoreLines(b, b._svgEl, b._lastScoredLines);
-        }
+    if (changed || forceRedraw) {
+      document.body.classList.toggle("force-landscape", shouldForce);
+      if (shouldForce) {
+        document.documentElement.style.setProperty("--fl-w", `${window.innerHeight}px`);
+        document.documentElement.style.setProperty("--fl-h", `${window.innerWidth}px`);
+      } else {
+        document.documentElement.style.removeProperty("--fl-w");
+        document.documentElement.style.removeProperty("--fl-h");
+      }
+
+      requestAnimationFrame(() => {
+        ["xoxBoard", "soloBoard"].forEach((id) => {
+          const b = $(id);
+          if (b && b._svgEl && b._lastScoredLines) {
+            drawScoreLines(b, b._svgEl, b._lastScoredLines);
+          }
+        });
       });
-    });
+    }
   }
 
   /* ---------------- YARIM KALAN ODAYA DÖNÜŞ (RECONNECT) ---------------- */
@@ -1002,38 +1012,42 @@
     redListEl.innerHTML = renderList(redPlayers);
   }
 
+  /* Transform (90° döndürme) etkisinden bağımsız yerel offset koordinatları! */
   function drawChalkGrid(boardEl, n) {
     if (!boardEl || !boardEl.parentElement) return;
     const gridSvg = boardEl.parentElement.querySelector(".board-grid-svg");
     if (!gridSvg) return;
 
-    const stageRect = boardEl.parentElement.getBoundingClientRect();
-    if (stageRect.width <= 0 || stageRect.height <= 0) return;
+    const stageEl = boardEl.parentElement;
+    const stageW = stageEl.offsetWidth;
+    const stageH = stageEl.offsetHeight;
+    if (stageW <= 0 || stageH <= 0) return;
 
-    gridSvg.setAttribute("viewBox", `0 0 ${stageRect.width.toFixed(2)} ${stageRect.height.toFixed(2)}`);
+    gridSvg.setAttribute("viewBox", `0 0 ${stageW.toFixed(2)} ${stageH.toFixed(2)}`);
 
     const cellNodes = boardEl.children;
     if (cellNodes.length < n * n) return;
 
-    const topLeft = cellNodes[0].getBoundingClientRect();
-    const botRight = cellNodes[n * n - 1].getBoundingClientRect();
-    const xStart = topLeft.left - stageRect.left + 4;
-    const xEnd = botRight.right - stageRect.left - 4;
-    const yStart = topLeft.top - stageRect.top + 4;
-    const yEnd = botRight.bottom - stageRect.top - 4;
-    const strokeW = Math.max(2.6, Math.min(4.6, topLeft.width * 0.055));
+    const bx = boardEl.offsetLeft + boardEl.clientLeft;
+    const by = boardEl.offsetTop + boardEl.clientTop;
+    const first = cellNodes[0];
+    const last = cellNodes[n * n - 1];
+
+    const xStart = bx + first.offsetLeft + 4;
+    const xEnd = bx + last.offsetLeft + last.offsetWidth - 4;
+    const yStart = by + first.offsetTop + 4;
+    const yEnd = by + last.offsetTop + last.offsetHeight - 4;
+    const strokeW = Math.max(2.6, Math.min(4.6, first.offsetWidth * 0.055));
 
     const lines = [];
     for (let c = 1; c < n; c++) {
-      const r = cellNodes[c].getBoundingClientRect();
-      const x = r.left - stageRect.left;
+      const x = bx + cellNodes[c].offsetLeft;
       lines.push(
         `<line class="chalk-grid-line" x1="${x.toFixed(2)}" y1="${yStart.toFixed(2)}" x2="${x.toFixed(2)}" y2="${yEnd.toFixed(2)}" stroke-width="${strokeW.toFixed(2)}" />`
       );
     }
     for (let row = 1; row < n; row++) {
-      const r = cellNodes[row * n].getBoundingClientRect();
-      const y = r.top - stageRect.top;
+      const y = by + cellNodes[row * n].offsetTop;
       lines.push(
         `<line class="chalk-grid-line" x1="${xStart.toFixed(2)}" y1="${y.toFixed(2)}" x2="${xEnd.toFixed(2)}" y2="${y.toFixed(2)}" stroke-width="${strokeW.toFixed(2)}" />`
       );
@@ -1049,14 +1063,17 @@
     const stageEl = boardEl.parentElement;
     if (!stageEl) return;
 
-    const stageRect = stageEl.getBoundingClientRect();
-    if (stageRect.width <= 0 || stageRect.height <= 0) return;
+    const stageW = stageEl.offsetWidth;
+    const stageH = stageEl.offsetHeight;
+    if (stageW <= 0 || stageH <= 0) return;
 
-    svgEl.setAttribute("viewBox", `0 0 ${stageRect.width.toFixed(2)} ${stageRect.height.toFixed(2)}`);
+    svgEl.setAttribute("viewBox", `0 0 ${stageW.toFixed(2)} ${stageH.toFixed(2)}`);
 
     const cellNodes = boardEl.children;
-    const firstCellRect = cellNodes[0] ? cellNodes[0].getBoundingClientRect() : null;
-    const strokeW = firstCellRect ? Math.max(3.5, Math.min(8, firstCellRect.width * 0.11)) : 5;
+    const bx = boardEl.offsetLeft + boardEl.clientLeft;
+    const by = boardEl.offsetTop + boardEl.clientTop;
+    const firstCell = cellNodes[0];
+    const strokeW = firstCell ? Math.max(3.5, Math.min(8, firstCell.offsetWidth * 0.11)) : 5;
 
     svgEl.innerHTML = lines
       .map((ln) => {
@@ -1065,12 +1082,10 @@
         const lastEl = cellNodes[ln.cells[ln.cells.length - 1]];
         if (!firstEl || !lastEl) return "";
 
-        const r1 = firstEl.getBoundingClientRect();
-        const r2 = lastEl.getBoundingClientRect();
-        const x1 = r1.left - stageRect.left + r1.width / 2;
-        const y1 = r1.top - stageRect.top + r1.height / 2;
-        const x2 = r2.left - stageRect.left + r2.width / 2;
-        const y2 = r2.top - stageRect.top + r2.height / 2;
+        const x1 = bx + firstEl.offsetLeft + firstEl.offsetWidth / 2;
+        const y1 = by + firstEl.offsetTop + firstEl.offsetHeight / 2;
+        const x2 = bx + lastEl.offsetLeft + lastEl.offsetWidth / 2;
+        const y2 = by + lastEl.offsetTop + lastEl.offsetHeight / 2;
         const cls = ln.side === "red" ? "red" : "blue";
         return `<line class="score-line ${cls}" x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" stroke-width="${strokeW.toFixed(2)}" />`;
       })
@@ -1501,7 +1516,7 @@
             turnSide: bRes.turnSide,
           });
           if (bRes.totalPoints > 0 && s.status === "playing") {
-            showScorePop("soloScorePop", bRes.totalPoints, "red", bRes.comboBonus || 0);
+            showScorePop("soloScorePop", bRes.totalPoints, "red", bRes.comboBonus || 0, "Bot");
           }
           if (s.status === "won") {
             s.botThinking = false;
@@ -1706,11 +1721,31 @@
     $("rotateToggleBtn")?.addEventListener("click", () => {
       const active = document.body.classList.contains("force-landscape");
       state.landscapeOverride = !active;
-      syncLandscapeMode();
+      syncLandscapeMode(true);
+    });
+
+    // Mesaj/isim yazarken telefon dikse dik, yataysa yatay kalsın (klavye çakışmasını önler)
+    document.addEventListener("focusin", (e) => {
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) {
+        state.isTypingInput = true;
+        syncLandscapeMode(true);
+      }
+    });
+    document.addEventListener("focusout", (e) => {
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) {
+        setTimeout(() => {
+          const activeEl = document.activeElement;
+          const stillTyping = activeEl && (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA");
+          if (!stillTyping) {
+            state.isTypingInput = false;
+            syncLandscapeMode(true);
+          }
+        }, 120);
+      }
     });
 
     window.addEventListener("resize", () => {
-      syncLandscapeMode();
+      syncLandscapeMode(true);
     });
 
     $("brandHomeBtn").addEventListener("click", () => {

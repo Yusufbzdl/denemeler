@@ -177,4 +177,23 @@ test("Argo ve küfür filtresi tüm kaçışları engeller, normal Türkçe isim
   assert.throws(() => Profanity.assertCleanMessage("o.ç ne yapıyorsun"));
 });
 
+test("5 ard arda (tek seferde 5'li seri) X-O-X yapıldığında ek +1 bonus puan verir", () => {
+  // comboStreak zaten 4 iken 1 yeni X-O-X yapınca 5'e ulaşır -> 1 + 1 bonus = 2 puan!
+  const b = Engine.createEmptyBoard(3);
+  b[0] = "X";
+  b[2] = "X";
+  const res = Engine.applyMove(
+    { board: b, boardSize: 3, status: "playing", turnSide: "blue", blueScore: 4, redScore: 0, comboStreak: 4, scoredLines: [] },
+    1,
+    "O",
+    "blue"
+  );
+  assert.equal(res.ok, true);
+  assert.equal(res.pointsGained, 1);
+  assert.equal(res.comboBonus, 1);
+  assert.equal(res.totalPoints, 2);
+  assert.equal(res.blueScore, 6);
+  assert.equal(res.comboStreak, 5);
+});
+
 console.log(`\n🎉 Toplam ${passed} X-O-X puanlama ve argo filtresi testi başarıyla geçti!`);

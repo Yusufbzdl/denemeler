@@ -14,6 +14,7 @@
   <div class="bg-orb orb-blue" aria-hidden="true"></div>
   <div class="bg-orb orb-red" aria-hidden="true"></div>
 
+  <div class="app-shell">
   <!-- Tebeşir dokusu için hafif SVG filtresi -->
   <svg width="0" height="0" style="position:absolute;pointer-events:none;" aria-hidden="true">
     <defs>
@@ -42,6 +43,7 @@
       </button>
       <button class="icon-btn" id="tutorialModalBtn" type="button" title="20 sn Etkileşimli Öğretici" aria-label="Öğretici">🎓</button>
       <button class="icon-btn" id="rulesModalBtn" type="button" title="Kurallar" aria-label="Kurallar">❓</button>
+      <button class="icon-btn hidden" id="rotateToggleBtn" type="button" title="Yatay / Dikey Görünüm" aria-label="Yatay veya Dikey Görünüm">📱</button>
       <button class="icon-btn" id="soundToggleBtn" type="button" title="Sesi aç/kapat" aria-label="Sesi aç/kapat">🔊</button>
       <button class="theme-cycle-btn" id="themeToggleBtn" type="button" title="Tema değiştir (Kara Tahta / Minimal Siyah / Neon)">🟢 Tahta</button>
     </div>
@@ -339,41 +341,27 @@
           <div id="bracketTree" class="bracket-tree"></div>
         </div>
 
-        <div class="game-layout">
-          <div class="board-column glass">
-            <div id="spectatorBanner" class="spectator-banner hidden">
-              <span>👁️ Canlı İzleyici Modu</span>
-              <button id="spectatorLeaveBtn" class="btn btn-ghost btn-xs" type="button">🚪 Çık</button>
+        <!-- 3 Sütunlu Arena: Sol X/O | Orta Tahta | Sağ Takımlar Altlı Üstlü + Sohbet -->
+        <div class="arena-3col">
+          <!-- SOL: X / O Seçenekleri + Süre -->
+          <div class="arena-left glass" id="onlineLeftControls">
+            <div class="letter-picker vertical" id="onlineLetterPicker">
+              <button type="button" class="letter-btn letter-x active" data-letter="X">X</button>
+              <button type="button" class="letter-btn letter-o" data-letter="O">O</button>
             </div>
-
-            <div class="match-banner" id="matchBanner">
-              <div class="side-pill side-x" id="sideXBox">
-                <span class="side-dot dot-blue"></span>
-                <strong id="sideXName">Mavi</strong>
-                <span class="side-score score-blue" id="sideXScore">0</span>
-              </div>
-              <div class="vs-box">
-                <span id="matchRoundBadge">1v1</span>
-                <div class="timer-pill" id="turnTimerText">15s</div>
-              </div>
-              <div class="side-pill side-o" id="sideOBox">
-                <span class="side-score score-red" id="sideOScore">0</span>
-                <strong id="sideOName">Kırmızı</strong>
-                <span class="side-dot dot-red"></span>
-              </div>
-            </div>
-
-            <div class="turn-status-bar">
-              <div id="turnStatusText" class="turn-text">Sıra bekleniyor...</div>
+            <div class="left-turn-meta">
+              <span class="round-mini" id="matchRoundBadge">1v1</span>
+              <div class="timer-pill" id="turnTimerText">15s</div>
               <div class="timer-track"><div id="timerFill" class="timer-fill"></div></div>
+              <div id="turnStatusText" class="turn-text-mini">Sıra bekleniyor...</div>
             </div>
+          </div>
 
-            <div class="letter-picker" id="onlineLetterPicker">
-              <span class="letter-picker-label">Harf Seç:</span>
-              <div class="letter-picker-btns">
-                <button type="button" class="letter-btn letter-x active" data-letter="X">X</button>
-                <button type="button" class="letter-btn letter-o" data-letter="O">O</button>
-              </div>
+          <!-- ORTA: Tahta -->
+          <div class="arena-center">
+            <div id="spectatorBanner" class="spectator-banner hidden">
+              <span>👁️ Canlı İzleyici</span>
+              <button id="spectatorLeaveBtn" class="btn btn-ghost btn-xs" type="button">🚪 Çık</button>
             </div>
 
             <div class="board-wrap">
@@ -391,17 +379,31 @@
             </div>
           </div>
 
-          <aside class="side-column">
-            <div class="glass side-card" id="activeRosterCard">
-              <h3 id="activeRosterTitle">👥 Oyuncular</h3>
-              <ul id="activeRosterList" class="player-list compact"></ul>
+          <!-- SAĞ: Üstte Mavi, Altta Kırmızı Takım + Sohbet -->
+          <aside class="arena-right">
+            <div class="team-stack-card team-stack-blue glass" id="sideXBox">
+              <div class="team-stack-head">
+                <span class="side-dot dot-blue"></span>
+                <strong id="sideXName">Mavi</strong>
+                <span class="side-score score-blue" id="sideXScore">0</span>
+              </div>
+              <ul id="activeBlueList" class="player-list compact"></ul>
             </div>
 
-            <div class="glass side-card chat-card">
+            <div class="team-stack-card team-stack-red glass" id="sideOBox">
+              <div class="team-stack-head">
+                <span class="side-dot dot-red"></span>
+                <strong id="sideOName">Kırmızı</strong>
+                <span class="side-score score-red" id="sideOScore">0</span>
+              </div>
+              <ul id="activeRedList" class="player-list compact"></ul>
+            </div>
+
+            <div class="glass side-card chat-card compact-chat">
               <div class="card-head-inline">
                 <div class="chat-tabs" id="roomChatTabs" style="flex:1;">
                   <button type="button" class="chat-tab active" data-channel="room">💬 Oda</button>
-                  <button type="button" class="chat-tab hidden" id="teamChatTabBtn" data-channel="team">🛡️ Takımım</button>
+                  <button type="button" class="chat-tab hidden" id="teamChatTabBtn" data-channel="team">🛡️ Takım</button>
                 </div>
                 <span class="chat-ttl-badge" title="Mesajlar 1 saat sonra otomatik silinir">🧹 1s</span>
               </div>
@@ -414,7 +416,7 @@
                 <button type="button" data-emoji="🏆">🏆</button>
               </div>
               <form id="roomChatForm" class="chat-form">
-                <input id="roomChatInput" type="text" maxlength="200" placeholder="Mesaj yaz..." autocomplete="off" />
+                <input id="roomChatInput" type="text" maxlength="200" placeholder="Mesaj..." autocomplete="off" />
                 <button class="btn btn-primary btn-sm" type="submit">Gönder</button>
               </form>
             </div>
@@ -436,53 +438,59 @@
         </div>
       </div>
 
-      <div class="board-column glass solo-board-card">
-        <div class="match-banner">
-          <div class="side-pill side-x active-turn" id="soloSideX">
-            <span class="side-dot dot-blue"></span>
-            <strong id="soloPlayerLabel">Sen</strong>
-            <span class="side-score score-blue" id="soloBlueScore">0</span>
-          </div>
-          <div class="vs-box">
-            <span id="soloScoreBadge">X-O-X</span>
-          </div>
-          <div class="side-pill side-o" id="soloSideO">
-            <span class="side-score score-red" id="soloRedScore">0</span>
-            <strong id="soloBotLabel">Bot</strong>
-            <span class="side-dot dot-red"></span>
-          </div>
-        </div>
-
-        <div class="turn-status-bar">
-          <div id="soloTurnText" class="turn-text">Senin sıran!</div>
-        </div>
-
-        <div class="letter-picker" id="soloLetterPicker">
-          <span class="letter-picker-label">Harf Seç:</span>
-          <div class="letter-picker-btns">
+      <div class="arena-3col solo-arena">
+        <!-- SOL: X / O Seçenekleri -->
+        <div class="arena-left glass">
+          <div class="letter-picker vertical" id="soloLetterPicker">
             <button type="button" class="letter-btn letter-x active" data-letter="X">X</button>
             <button type="button" class="letter-btn letter-o" data-letter="O">O</button>
           </div>
-        </div>
-
-        <div class="board-wrap">
-          <div class="board-stage">
-            <div id="soloBoard" class="xox-board" style="--board-size: 5;"></div>
-            <svg id="soloBoardLines" class="board-lines-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
-            <div id="soloScorePop" class="score-pop hidden"></div>
+          <div class="left-turn-meta">
+            <div id="soloTurnText" class="turn-text-mini">Senin sıran!</div>
           </div>
         </div>
 
-        <div id="soloResultBar" class="result-bar hidden">
-          <h3 id="soloResultHeadline"></h3>
-          <div class="result-actions">
-            <button id="soloPlayAgainBtn" class="btn btn-primary" type="button">🔁 Rövanş</button>
-            <button id="soloBackHomeBtn" class="btn btn-ghost" type="button">🏠 Ana Ekran</button>
+        <!-- ORTA: Tahta -->
+        <div class="arena-center">
+          <div class="board-wrap">
+            <div class="board-stage">
+              <div id="soloBoard" class="xox-board" style="--board-size: 5;"></div>
+              <svg id="soloBoardLines" class="board-lines-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+              <div id="soloScorePop" class="score-pop hidden"></div>
+            </div>
+          </div>
+
+          <div id="soloResultBar" class="result-bar hidden">
+            <h3 id="soloResultHeadline"></h3>
+            <div class="result-actions">
+              <button id="soloPlayAgainBtn" class="btn btn-primary" type="button">🔁 Rövanş</button>
+              <button id="soloBackHomeBtn" class="btn btn-ghost" type="button">🏠 Ana Ekran</button>
+            </div>
           </div>
         </div>
+
+        <!-- SAĞ: Üstte Sen (Mavi), Altta Bot (Kırmızı) -->
+        <aside class="arena-right">
+          <div class="team-stack-card team-stack-blue glass active-turn" id="soloSideX">
+            <div class="team-stack-head">
+              <span class="side-dot dot-blue"></span>
+              <strong id="soloPlayerLabel">Sen</strong>
+              <span class="side-score score-blue" id="soloBlueScore">0</span>
+            </div>
+          </div>
+
+          <div class="team-stack-card team-stack-red glass" id="soloSideO">
+            <div class="team-stack-head">
+              <span class="side-dot dot-red"></span>
+              <strong id="soloBotLabel">Bot</strong>
+              <span class="side-score score-red" id="soloRedScore">0</span>
+            </div>
+          </div>
+        </aside>
       </div>
     </section>
   </main>
+  </div>
 
   <!-- Elenen Oyuncu Seçim Modalı (Turnuva) -->
   <div id="eliminatedModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="elimTitle">

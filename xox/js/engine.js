@@ -153,16 +153,23 @@
     const newLines = findNewXoxLines(nextBoard, n, idx, letter);
     const pointsGained = newLines.length;
 
+    // 5 ard arda (tek seferde alınan 5'li seri) -> +1 bonus puan!
+    const prevCombo = Number(state.comboStreak) || 0;
+    const nextCombo = pointsGained > 0 ? prevCombo + pointsGained : 0;
+    const comboBonus =
+      pointsGained > 0 ? Math.floor(nextCombo / 5) - Math.floor(prevCombo / 5) : 0;
+    const totalPoints = pointsGained + comboBonus;
+
     const prevScoredLines = Array.isArray(state.scoredLines) ? state.scoredLines.slice() : [];
     newLines.forEach((cells) => {
       prevScoredLines.push({ cells, side });
     });
 
-    const blueScore = (Number(state.blueScore) || 0) + (side === "blue" ? pointsGained : 0);
-    const redScore = (Number(state.redScore) || 0) + (side === "red" ? pointsGained : 0);
+    const blueScore = (Number(state.blueScore) || 0) + (side === "blue" ? totalPoints : 0);
+    const redScore = (Number(state.redScore) || 0) + (side === "red" ? totalPoints : 0);
 
     const nextHistory = Array.isArray(state.moveHistory) ? state.moveHistory.slice() : [];
-    nextHistory.push({ idx, letter, side, points: pointsGained });
+    nextHistory.push({ idx, letter, side, points: totalPoints, comboBonus });
 
     const full = isBoardFull(nextBoard, n);
     let status = "playing";
@@ -192,6 +199,9 @@
       scoredLines: prevScoredLines,
       newLines,
       pointsGained,
+      comboBonus,
+      totalPoints,
+      comboStreak: extraTurn ? nextCombo : 0,
       extraTurn,
       blueScore,
       redScore,

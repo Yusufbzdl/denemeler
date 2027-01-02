@@ -33,6 +33,7 @@
     botBusyKeys: new Set(),
     timeoutBusyKeys: new Set(),
     timerInterval: null,
+    landscapeOverride: null, // null (auto) | true (force) | false (off)
     tut: {
       step: 1, // 1 | 2 | 3 (done)
       letter: "O",
@@ -48,6 +49,7 @@
       scoredLines: [],
       blueScore: 0,
       redScore: 0,
+      comboStreak: 0,
       status: "playing",
       winner: null,
       turnSide: "blue",
@@ -167,16 +169,56 @@
     }
   }
 
-  function showScorePop(elId, text) {
+  function showScorePop(elId, points, side, comboBonus) {
     const el = $(elId);
-    if (!el) return;
+    if (!el || !points) return;
+    const text = comboBonus > 0 ? `+${points} 🔥5x` : `+${points}`;
     el.textContent = text;
-    el.classList.remove("hidden");
+    el.className = `score-pop ${side === "red" ? "red" : "blue"}`;
     el.style.animation = "none";
     void el.offsetWidth;
     el.style.animation = "";
     clearTimeout(el._hideTimer);
-    el._hideTimer = setTimeout(() => el.classList.add("hidden"), 1400);
+    el._hideTimer = setTimeout(() => el.classList.add("hidden"), 1050);
+  }
+
+  /* ---------------- TOMBALA TARZI OTOMATİK YATAY EKRAN ---------------- */
+  function isActiveGameScreen() {
+    if (state.view === "solo") return true;
+    if (state.view === "room" && state.snapshot && state.snapshot.room && state.snapshot.room.status !== "waiting") {
+      return true;
+    }
+    return false;
+  }
+
+  function syncLandscapeMode() {
+    const inGame = isActiveGameScreen();
+    const isPortraitMobile = window.innerWidth <= 860 && window.innerHeight > window.innerWidth;
+    const rotBtn = $("rotateToggleBtn");
+    if (rotBtn) rotBtn.classList.toggle("hidden", !inGame);
+
+    let shouldForce = false;
+    if (inGame && isPortraitMobile) {
+      shouldForce = state.landscapeOverride === null ? true : Boolean(state.landscapeOverride);
+    }
+
+    document.body.classList.toggle("force-landscape", shouldForce);
+    if (shouldForce) {
+      document.documentElement.style.setProperty("--fl-w", `${window.innerHeight}px`);
+      document.documentElement.style.setProperty("--fl-h", `${window.innerWidth}px`);
+    } else {
+      document.documentElement.style.removeProperty("--fl-w");
+      document.documentElement.style.removeProperty("--fl-h");
+    }
+
+    requestAnimationFrame(() => {
+      ["xoxBoard", "soloBoard"].forEach((id) => {
+        const b = $(id);
+        if (b && b._svgEl && b._lastScoredLines) {
+          drawScoreLines(b, b._svgEl, b._lastScoredLines);
+        }
+      });
+    });
   }
 
   /* ---------------- YARIM KALAN ODAYA DÖNÜŞ (RECONNECT) ---------------- */
@@ -472,6 +514,7 @@
     $("soloView").classList.toggle("active", nextView === "solo");
 
     if (nextView === "home") {
+      state.landscapeOverride = null;
       RT.unsubscribeRoom();
       stopTimerLoop();
       state.roomId = null;
@@ -485,6 +528,7 @@
     } else {
       RT.unsubscribeLobby();
     }
+    syncLandscapeMode();
   }
 
   function getPlayerNameOrWarn() {
@@ -687,6 +731,7 @@
     } else {
       renderGameStage(snap);
     }
+    syncLandscapeMode();
 
     const canTeamChat = room.mode === "team" && me && (me.team === "blue" || me.team === "red");
     $("teamChatTabBtn").classList.toggle("hidden", !canTeamChat);
@@ -850,16 +895,16 @@
 
     if (match.status === "playing") {
       if (isMyTurn) {
-        $("turnStatusText").textContent = `🎯 SENİN SIRAN! (${state.selectedLetter} koyacaksın — istersen değiştir)`;
+        $("turnStatusText").textContent = "🎯 Senin sıran!";
       } else {
         const who = turnPlayer ? turnPlayer.name : match.current_turn_symbol === "X" ? "Mavi" : "Kırmızı";
-        const tieNote = match.tie_breaker_count > 0 ? ` • 🔥 Ani Ölüm #${match.tie_breaker_count}` : "";
-        $("turnStatusText").textContent = `⏳ Sıra: ${who}${tieNote}`;
+        const tieNote = match.tie_breaker_count > 0 ? ` • 🔥#${match.tie_breaker_count}` : "";
+        $("turnStatusText").textContent = `⏳ ${who}${tieNote}`;
       }
     } else if (match.status === "waiting") {
-      $("turnStatusText").textContent = "⏳ Üst tur rakibi bekleniyor...";
+      $("turnStatusText").textContent = "⏳ Rakip bekleniyor";
     } else {
-      $("turnStatusText").textContent = `🏁 Maç tamamlandı (${match.blue_score || 0} - ${match.red_score || 0})`;
+      $("turnStatusText").textContent = `🏁 ${match.blue_score || 0} - ${match.red_score || 0}`;
     }
 
     const lastMoveIdx =
@@ -922,39 +967,39 @@
   }
 
   function renderActiveRoster(room, players, match, me) {
-    const title = $("activeRosterTitle");
-    const listEl = $("activeRosterList");
+    const blueListEl = $("activeBlueList");
+    const redListEl = $("activeRedList");
+    if (!blueListEl || !redListEl) return;
+
+    let bluePlayers = [];
+    let redPlayers = [];
+
     if (room.mode === "team") {
-      title.textContent = "🔵🔴 Takım Sırası";
-    } else if (room.mode === "tournament") {
-      title.textContent = "🏆 Turnuva Oyuncuları";
-    } else {
-      title.textContent = "⚔️ Oyuncular";
+      bluePlayers = players.filter((p) => p.team === "blue" && p.status !== "left");
+      redPlayers = players.filter((p) => p.team === "red" && p.status !== "left");
+    } else if (match) {
+      const px = findPlayerById(players, match.player_x_id);
+      const po = findPlayerById(players, match.player_o_id);
+      if (px) bluePlayers = [px];
+      if (po) redPlayers = [po];
     }
 
-    listEl.innerHTML = players
-      .map((p) => {
-        const isTurn = match && match.status === "playing" && match.current_turn_player_id === p.id;
-        const isMe = me && p.id === me.id;
-        const teamIcon = p.team === "blue" ? "🔵 " : p.team === "red" ? "🔴 " : p.team === "spectator" ? "👁️ " : "";
-        const statusBadge =
-          room.champion_player_id === p.id
-            ? "👑 Şampiyon"
-            : p.status === "eliminated"
-            ? "Elendi"
-            : p.status === "spectating"
-            ? "İzliyor"
-            : isTurn
-            ? "🎯 Sırada"
-            : "";
-        return `
-          <li class="player-item ${isMe ? "is-me" : ""} ${isTurn ? "is-turn" : ""} ${p.status === "eliminated" ? "eliminated" : ""}">
-            <span>${teamIcon}${escapeHtml(p.name)}${isMe ? " (Sen)" : ""}</span>
-            <small>${statusBadge}</small>
-          </li>
-        `;
-      })
-      .join("");
+    const renderList = (arr) =>
+      arr
+        .map((p) => {
+          const isTurn = match && match.status === "playing" && match.current_turn_player_id === p.id;
+          const isMe = me && p.id === me.id;
+          return `
+            <li class="player-item ${isMe ? "is-me" : ""} ${isTurn ? "is-turn" : ""}">
+              <span>${escapeHtml(p.name)}${isMe ? " (Sen)" : ""}</span>
+              <small>${isTurn ? "🎯" : ""}</small>
+            </li>
+          `;
+        })
+        .join("");
+
+    blueListEl.innerHTML = renderList(bluePlayers);
+    redListEl.innerHTML = renderList(redPlayers);
   }
 
   function drawScoreLines(boardEl, svgEl, scoredLines) {
@@ -1192,9 +1237,11 @@
         showToast(res.error || "Hamle yapılamadı.", "error");
       } else if (res && res.status === "tie_breaker") {
         showToast("Skor berabere! Ani ölüm tekrar maçı başladı!", "success");
-      } else if (res && res.points_gained > 0) {
+      } else if (res && (res.total_points > 0 || res.points_gained > 0)) {
         AudioFX.playNotify();
-        showScorePop("onlineScorePop", `🔥 +${res.points_gained} X-O-X! Tekrar sıra sende!`);
+        const pts = res.total_points || res.points_gained;
+        const side = res.side || (match.current_turn_symbol === "X" ? "blue" : "red");
+        showScorePop("onlineScorePop", pts, side, res.combo_bonus || 0);
       }
       const fresh = await RT.fetchRoomSnapshot(state.roomId, state.myPlayerId);
       state.snapshot = fresh;
@@ -1325,6 +1372,7 @@
     state.solo.scoredLines = [];
     state.solo.blueScore = 0;
     state.solo.redScore = 0;
+    state.solo.comboStreak = 0;
     state.solo.status = "playing";
     state.solo.winner = null;
     state.solo.turnSide = "blue";
@@ -1347,14 +1395,11 @@
     $("soloSideO").classList.toggle("active-turn", s.status === "playing" && s.turnSide === "red");
 
     if (s.status === "playing") {
-      $("soloTurnText").textContent =
-        s.turnSide === "blue"
-          ? `🎯 Senin sıran! (${state.selectedLetter} koyacaksın — X veya O seç)`
-          : "🤖 Bot düşünüyor...";
+      $("soloTurnText").textContent = s.turnSide === "blue" ? "🎯 Senin sıran!" : "🤖 Bot oynuyor...";
     } else if (s.status === "won") {
-      $("soloTurnText").textContent = `🏁 Maç bitti! (${s.blueScore} - ${s.redScore})`;
+      $("soloTurnText").textContent = `🏁 ${s.blueScore} - ${s.redScore}`;
     } else {
-      $("soloTurnText").textContent = `🤝 Berabere! (${s.blueScore} - ${s.redScore})`;
+      $("soloTurnText").textContent = `🤝 ${s.blueScore} - ${s.redScore}`;
     }
 
     const lastSoloIdx =
@@ -1409,12 +1454,13 @@
             scoredLines: bRes.scoredLines,
             blueScore: bRes.blueScore,
             redScore: bRes.redScore,
+            comboStreak: bRes.comboStreak,
             status: bRes.status,
             winner: bRes.winner,
             turnSide: bRes.turnSide,
           });
-          if (bRes.pointsGained > 0 && s.status === "playing") {
-            showToast(`🤖 Bot +${bRes.pointsGained} X-O-X yaptı! Tekrar oynuyor...`);
+          if (bRes.totalPoints > 0 && s.status === "playing") {
+            showScorePop("soloScorePop", bRes.totalPoints, "red", bRes.comboBonus || 0);
           }
           if (s.status === "won") {
             s.botThinking = false;
@@ -1463,14 +1509,15 @@
       scoredLines: res.scoredLines,
       blueScore: res.blueScore,
       redScore: res.redScore,
+      comboStreak: res.comboStreak,
       status: res.status,
       winner: res.winner,
       turnSide: res.turnSide,
     });
 
-    if (res.pointsGained > 0 && s.status === "playing") {
+    if (res.totalPoints > 0 && s.status === "playing") {
       AudioFX.playNotify();
-      showScorePop("soloScorePop", `🔥 +${res.pointsGained} X-O-X! Tekrar sıra sende!`);
+      showScorePop("soloScorePop", res.totalPoints, "blue", res.comboBonus || 0);
     }
 
     if (s.status !== "playing") {
@@ -1615,13 +1662,14 @@
       }
     });
 
+    $("rotateToggleBtn")?.addEventListener("click", () => {
+      const active = document.body.classList.contains("force-landscape");
+      state.landscapeOverride = !active;
+      syncLandscapeMode();
+    });
+
     window.addEventListener("resize", () => {
-      ["xoxBoard", "soloBoard"].forEach((id) => {
-        const b = $(id);
-        if (b && b._svgEl && b._lastScoredLines) {
-          drawScoreLines(b, b._svgEl, b._lastScoredLines);
-        }
-      });
+      syncLandscapeMode();
     });
 
     $("brandHomeBtn").addEventListener("click", () => {

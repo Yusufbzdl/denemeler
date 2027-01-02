@@ -73,6 +73,29 @@
     return String(raw || "").trim().replace(/\s+/g, " ").slice(0, 24);
   }
 
+  function validateCleanName(name) {
+    if (root.XoxProfanity && typeof root.XoxProfanity.assertCleanName === "function") {
+      root.XoxProfanity.assertCleanName(name);
+    }
+  }
+
+  function validateCleanMessage(msg) {
+    if (root.XoxProfanity && typeof root.XoxProfanity.assertCleanMessage === "function") {
+      root.XoxProfanity.assertCleanMessage(msg);
+    }
+  }
+
+  function oneHourAgoIso() {
+    return new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  }
+
+  async function cleanupOldMessages() {
+    try {
+      const sb = getClient();
+      await sb.from("xox_messages").delete().lt("created_at", oneHourAgoIso());
+    } catch (_) {}
+  }
+
   function normalizeCode(raw) {
     return String(raw || "").replace(/\D/g, "").slice(0, 6);
   }
@@ -139,6 +162,7 @@
     const token = getClientToken();
     const name = sanitizeName(options.playerName);
     if (!name) throw new Error("Lütfen bir oyuncu adı girin.");
+    validateCleanName(name);
     saveName(name);
 
     const mode = options.mode || "team";
@@ -208,6 +232,7 @@
     const token = getClientToken();
     const name = sanitizeName(options.playerName);
     if (!name) throw new Error("Lütfen bir oyuncu adı girin.");
+    validateCleanName(name);
     saveName(name);
 
     const cfg = root.XoxEngine.getBoardConfig(options.boardSize || 3, options.winLength);
@@ -371,6 +396,7 @@
     const name = sanitizeName(playerName);
     if (code.length !== 6) throw new Error("Lütfen 6 haneli oda kodunu girin.");
     if (!name) throw new Error("Lütfen bir oyuncu adı girin.");
+    validateCleanName(name);
     saveName(name);
 
     const { data: room, error: rErr } = await sb
@@ -798,6 +824,8 @@
     const sb = getClient();
     const clean = String(content || "").trim().slice(0, 240);
     if (!clean) return;
+    validateCleanName(senderName);
+    validateCleanMessage(clean);
     const { error } = await sb.from("xox_messages").insert({
       room_id: roomId || null,
       sender_name: sanitizeName(senderName) || "Oyuncu",
@@ -806,14 +834,17 @@
       content: clean,
     });
     if (error) throw error;
+    cleanupOldMessages();
   }
 
   async function fetchLobbyMessages() {
     const sb = getClient();
+    cleanupOldMessages();
     const { data } = await sb
       .from("xox_messages")
       .select("*")
       .is("room_id", null)
+      .gte("created_at", oneHourAgoIso())
       .order("created_at", { ascending: false })
       .limit(40);
     return (data || []).reverse();
@@ -825,7 +856,7 @@
       sb.from("xox_rooms").select("*").eq("id", roomId).single(),
       sb.from("xox_players").select("*").eq("room_id", roomId).neq("status", "left").order("joined_at", { ascending: true }),
       sb.from("xox_matches").select("*").eq("room_id", roomId).order("round_number", { ascending: true }).order("match_index", { ascending: true }),
-      sb.from("xox_messages").select("*").eq("room_id", roomId).order("created_at", { ascending: false }).limit(60),
+      sb.from("xox_messages").select("*").eq("room_id", roomId).gte("created_at", oneHourAgoIso()).order("created_at", { ascending: false }).limit(60),
     ]);
 
     if (rRes.error) throw rRes.error;

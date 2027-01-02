@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const Engine = require("../js/engine.js");
+const Profanity = require("../js/profanity.js");
 
 let passed = 0;
 function test(name, fn) {
@@ -135,4 +136,15 @@ test("8 kişilik turnuva ağacı üretimi ve şampiyona kadar ilerleme", () => {
   assert.equal(advF.championId, "p7");
 });
 
-console.log(`\n🎉 Toplam ${passed} X-O-X puanlama motoru testi başarıyla geçti!`);
+test("Argo ve küfür filtresi isim ve sohbet kaçışlarını engeller, temiz metne izin verir", () => {
+  assert.equal(Profanity.containsProfanity("Yusuf"), false);
+  assert.equal(Profanity.containsProfanity("Mavi Takım harika oynadı!"), false);
+  assert.equal(Profanity.containsProfanity("amk"), true);
+  assert.equal(Profanity.containsProfanity("s.i.k.t.i.r"), true);
+  assert.equal(Profanity.containsProfanity("4mk"), true);
+  assert.equal(Profanity.containsProfanity("o r o s p u"), true);
+  assert.throws(() => Profanity.assertCleanName("salak123"));
+  assert.throws(() => Profanity.assertCleanMessage("bu ne boktan hamle"));
+});
+
+console.log(`\n🎉 Toplam ${passed} X-O-X puanlama ve argo filtresi testi başarıyla geçti!`);

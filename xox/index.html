@@ -27,10 +27,11 @@
     </div>
 
     <div class="topbar-actions">
-      <div class="mini-stats" id="personalStatsBadge" title="Kişisel skorunuz">
-        <span>🏆 <b id="statWins">0</b></span>
-        <span>⚔️ <b id="statGames">0</b></span>
-      </div>
+      <button class="profile-pill-btn" id="openProfileBtn" type="button" title="Oyuncu Profilini ve İstatistikleri Aç">
+        <span class="profile-pill-avatar" id="topbarAvatar">🦊</span>
+        <span class="profile-pill-stats">🏆 <b id="statWins">0</b> • ⚔️ <b id="statGames">0</b></span>
+      </button>
+      <button class="icon-btn" id="rulesModalBtn" type="button" title="Nasıl Oynanır?" aria-label="Nasıl Oynanır?">❓</button>
       <button class="icon-btn" id="soundToggleBtn" type="button" title="Sesi aç/kapat" aria-label="Sesi aç/kapat">🔊</button>
       <button class="icon-btn" id="themeToggleBtn" type="button" title="Tema değiştir" aria-label="Tema değiştir">🌙</button>
     </div>
@@ -169,7 +170,7 @@
         <article class="card glass chat-card">
           <div class="card-head-inline">
             <h3>💬 Genel Lobi Sohbeti</h3>
-            <span class="live-dot">Canlı</span>
+            <span class="live-dot" title="Sohbet geçmişi her 1 saatte otomatik temizlenir">🧹 1 saatte yenilenir</span>
           </div>
           <div id="lobbyChatMessages" class="chat-messages">
             <div class="empty-state">Henüz mesaj yok. Selam ver veya oda kodunu paylaş!</div>
@@ -359,9 +360,12 @@
             </div>
 
             <div class="glass side-card chat-card">
-              <div class="chat-tabs" id="roomChatTabs">
-                <button type="button" class="chat-tab active" data-channel="room">💬 Oda</button>
-                <button type="button" class="chat-tab hidden" id="teamChatTabBtn" data-channel="team">🛡️ Takımım</button>
+              <div class="card-head-inline">
+                <div class="chat-tabs" id="roomChatTabs" style="flex:1;">
+                  <button type="button" class="chat-tab active" data-channel="room">💬 Oda</button>
+                  <button type="button" class="chat-tab hidden" id="teamChatTabBtn" data-channel="team">🛡️ Takımım</button>
+                </div>
+                <span class="chat-ttl-badge" title="Mesajlar 1 saat sonra otomatik silinir">🧹 1s</span>
               </div>
               <div id="roomChatMessages" class="chat-messages"></div>
               <div class="quick-emojis" id="quickEmojis">
@@ -455,11 +459,107 @@
     </div>
   </div>
 
+  <!-- Oyuncu Profili & İstatistik Modalı -->
+  <div id="profileModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+    <div class="modal-card modal-wide glass">
+      <div class="modal-header-row">
+        <h2 id="profileModalTitle">👤 Oyuncu Profili</h2>
+        <button id="closeProfileBtn" class="icon-btn" type="button" aria-label="Kapat">✕</button>
+      </div>
+
+      <div class="profile-identity">
+        <div class="profile-avatar-preview" id="profileAvatarPreview">🦊</div>
+        <div class="profile-name-edit">
+          <label for="profileNameInput">Oyuncu Adı (Argo filtreli)</label>
+          <div class="profile-name-row">
+            <input id="profileNameInput" type="text" maxlength="24" placeholder="Oyuncu adın" />
+            <button id="saveProfileNameBtn" class="btn btn-primary btn-sm" type="button">Kaydet</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="avatar-picker" id="avatarPicker">
+        <button type="button" class="avatar-opt" data-avatar="🦊">🦊</button>
+        <button type="button" class="avatar-opt" data-avatar="🦁">🦁</button>
+        <button type="button" class="avatar-opt" data-avatar="🐺">🐺</button>
+        <button type="button" class="avatar-opt" data-avatar="🐉">🐉</button>
+        <button type="button" class="avatar-opt" data-avatar="⚡">⚡</button>
+        <button type="button" class="avatar-opt" data-avatar="👑">👑</button>
+        <button type="button" class="avatar-opt" data-avatar="🎯">🎯</button>
+        <button type="button" class="avatar-opt" data-avatar="🚀">🚀</button>
+        <button type="button" class="avatar-opt" data-avatar="🤖">🤖</button>
+        <button type="button" class="avatar-opt" data-avatar="🦅">🦅</button>
+        <button type="button" class="avatar-opt" data-avatar="🔥">🔥</button>
+        <button type="button" class="avatar-opt" data-avatar="💎">💎</button>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-box"><strong id="pStatGames">0</strong><span>Oynanan</span></div>
+        <div class="stat-box stat-win"><strong id="pStatWins">0</strong><span>Galibiyet</span></div>
+        <div class="stat-box stat-loss"><strong id="pStatLosses">0</strong><span>Mağlubiyet</span></div>
+        <div class="stat-box"><strong id="pStatDraws">0</strong><span>Beraberlik</span></div>
+        <div class="stat-box stat-gold"><strong id="pStatWinRate">0%</strong><span>Kazanma %</span></div>
+        <div class="stat-box stat-blue"><strong id="pStatTotalXox">0</strong><span>Toplam X-O-X</span></div>
+        <div class="stat-box"><strong id="pStatStreak">0</strong><span>Aktif Seri</span></div>
+        <div class="stat-box stat-gold"><strong id="pStatBestStreak">0</strong><span>En İyi Seri</span></div>
+      </div>
+
+      <div class="profile-section">
+        <h3>🏅 Başarımlar</h3>
+        <div id="profileBadges" class="badges-grid"></div>
+      </div>
+
+      <div class="profile-section">
+        <div class="card-head-inline">
+          <h3>📜 Son Maçlar</h3>
+          <button id="resetStatsBtn" class="btn btn-ghost btn-xs" type="button">🗑️ İstatistikleri Sıfırla</button>
+        </div>
+        <ul id="profileHistoryList" class="history-list"></ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Nasıl Oynanır / Kurallar Modalı -->
+  <div id="rulesModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="rulesModalTitle">
+    <div class="modal-card modal-wide glass">
+      <div class="modal-header-row">
+        <h2 id="rulesModalTitle">❓ XOX Arena Kuralları</h2>
+        <button id="closeRulesBtn" class="icon-btn" type="button" aria-label="Kapat">✕</button>
+      </div>
+      <div class="rules-list">
+        <div class="rule-item">
+          <strong>1. X veya O Seç &amp; Yerleştir</strong>
+          <p>Sıran geldiğinde tahtanın üstünden <b>X</b> veya <b>O</b> harfini seç (klavyede X/O tuşu da çalışır) ve boş bir kareye bas.</p>
+        </div>
+        <div class="rule-item">
+          <strong>2. X-O-X Yap = +1 Puan + Ekstra Hak!</strong>
+          <p>Yatay, dikey veya çapraz <b>X-O-X</b> oluşturduğunda her üçlü için <b>+1 puan</b> alırsın ve <b>tekrar oynama hakkı</b> kazanırsın.</p>
+        </div>
+        <div class="rule-item">
+          <strong>3. Tahta Dolunca En Çok Puan Alan Kazanır</strong>
+          <p>Tüm kareler dolduğunda en yüksek X-O-X puanına sahip oyuncu veya takım maçı kazanır. Turnuvada eşitlik olursa otomatik <b>Ani Ölüm</b> tekrar maçı başlar.</p>
+        </div>
+        <div class="rule-item">
+          <strong>4. Takım Savaşı &amp; Eleme Turnuvası</strong>
+          <p><b>Takım Lobisinde</b> Mavi vs Kırmızı (2'nin katları) sırayla oynar. <b>Turnuvada</b> (4/8/16 kişi) kazananlar üst tura çıkar, elenenler canlı izleyici olabilir veya çıkabilir.</p>
+        </div>
+        <div class="rule-item">
+          <strong>5. Temiz Topluluk Kuralı</strong>
+          <p>İsimlerde ve sohbette argo/küfür otomatik engellenir. Sohbet geçmişi her <b>1 saatte bir</b> otomatik silinip yenilenir.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Konfeti Katmanı -->
+  <div id="confettiLayer" class="confetti-layer" aria-hidden="true"></div>
+
   <!-- Toast Bildirim Alanı -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <!-- Supabase & Uygulama Modülleri -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/profanity.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/realtime.js"></script>

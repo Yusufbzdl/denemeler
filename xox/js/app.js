@@ -7,8 +7,9 @@
   const Engine = window.XoxEngine;
   const RT = window.XoxRealtime;
   const AudioFX = window.XoxAudio;
+  const Profanity = window.XoxProfanity;
 
-  const STATS_KEY = "xox_arena_stats_v1";
+  const STATS_KEY = "xox_arena_profile_v2";
   const THEME_KEY = "xox_arena_theme";
 
   const state = {
@@ -74,29 +75,151 @@
     });
   }
 
-  /* ---------------- İSTATİSTİK & TEMA ---------------- */
-  function loadStats() {
+  /* ---------------- PROFİL, İSTATİSTİK & KONFETİ ---------------- */
+  function defaultProfile() {
+    return {
+      avatar: "🦊",
+      games: 0,
+      wins: 0,
+      losses: 0,
+      draws: 0,
+      totalXox: 0,
+      streak: 0,
+      bestStreak: 0,
+      tournamentWins: 0,
+      teamGames: 0,
+      history: [],
+    };
+  }
+
+  function loadProfile() {
     try {
       const raw = localStorage.getItem(STATS_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        return { ...defaultProfile(), ...JSON.parse(raw) };
+      }
     } catch (_) {}
-    return { wins: 0, games: 0 };
+    return defaultProfile();
   }
 
-  function recordStat(won) {
-    const s = loadStats();
-    s.games = (s.games || 0) + 1;
-    if (won) s.wins = (s.wins || 0) + 1;
+  function saveProfile(p) {
     try {
-      localStorage.setItem(STATS_KEY, JSON.stringify(s));
+      localStorage.setItem(STATS_KEY, JSON.stringify(p));
     } catch (_) {}
-    renderStats();
+    renderProfileSummary();
   }
 
-  function renderStats() {
-    const s = loadStats();
-    $("statWins").textContent = s.wins || 0;
-    $("statGames").textContent = s.games || 0;
+  function recordMatchResult(opts) {
+    const p = loadProfile();
+    const outcome = opts.outcome; // 'win' | 'loss' | 'draw'
+    const myScore = Number(opts.myScore) || 0;
+    const oppScore = Number(opts.oppScore) || 0;
+    const modeLabel = opts.modeLabel || "X-O-X";
+
+    p.games += 1;
+    p.totalXox += myScore;
+    if (opts.mode === "team") p.teamGames += 1;
+
+    if (outcome === "win") {
+      p.wins += 1;
+      p.streak += 1;
+      if (p.streak > p.bestStreak) p.bestStreak = p.streak;
+      if (opts.mode === "tournament") p.tournamentWins += 1;
+    } else if (outcome === "loss") {
+      p.losses += 1;
+      p.streak = 0;
+    } else {
+      p.draws += 1;
+    }
+
+    p.history = [
+      {
+        mode: modeLabel,
+        outcome,
+        score: `${myScore} - ${oppScore}`,
+        at: new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }),
+      },
+      ...(Array.isArray(p.history) ? p.history : []),
+    ].slice(0, 10);
+
+    saveProfile(p);
+  }
+
+  function renderProfileSummary() {
+    const p = loadProfile();
+    $("statWins").textContent = p.wins || 0;
+    $("statGames").textContent = p.games || 0;
+    $("topbarAvatar").textContent = p.avatar || "🦊";
+  }
+
+  function renderProfileModal() {
+    const p = loadProfile();
+    $("profileAvatarPreview").textContent = p.avatar || "🦊";
+    $("profileNameInput").value = RT.getSavedName() || $("playerNameInput").value || "";
+
+    document.querySelectorAll("#avatarPicker .avatar-opt").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.avatar === p.avatar);
+    });
+
+    const winRate = p.games > 0 ? Math.round((p.wins / p.games) * 100) : 0;
+    $("pStatGames").textContent = String(p.games);
+    $("pStatWins").textContent = String(p.wins);
+    $("pStatLosses").textContent = String(p.losses);
+    $("pStatDraws").textContent = String(p.draws);
+    $("pStatWinRate").textContent = `${winRate}%`;
+    $("pStatTotalXox").textContent = String(p.totalXox);
+    $("pStatStreak").textContent = String(p.streak);
+    $("pStatBestStreak").textContent = String(p.bestStreak);
+
+    const badges = [
+      { icon: "🥇", label: "İlk Zafer", ok: p.wins >= 1 },
+      { icon: "🔥", label: "3'lü Seri", ok: p.bestStreak >= 3 },
+      { icon: "🎯", label: "X-O-X Ustası (25+)", ok: p.totalXox >= 25 },
+      { icon: "🔵🔴", label: "Takım Oyuncusu", ok: p.teamGames >= 1 },
+      { icon: "👑", label: "Turnuva Şampiyonu", ok: p.tournamentWins >= 1 },
+    ];
+    $("profileBadges").innerHTML = badges
+      .map(
+        (b) =>
+          `<span class="badge-chip ${b.ok ? "unlocked" : "locked"}">${b.icon} ${b.label}</span>`
+      )
+      .join("");
+
+    const histEl = $("profileHistoryList");
+    if (!p.history || p.history.length === 0) {
+      histEl.innerHTML = `<li class="empty-state">Henüz tamamlanan maç yok. İlk maçını oyna!</li>`;
+    } else {
+      histEl.innerHTML = p.history
+        .map((h) => {
+          const resLabel = h.outcome === "win" ? "Kazandın" : h.outcome === "loss" ? "Kaybettin" : "Berabere";
+          return `
+            <li class="history-item">
+              <span>${escapeHtml(h.mode)} • <b>${escapeHtml(h.score)}</b></span>
+              <span>
+                <span class="history-res ${h.outcome}">${resLabel}</span>
+                <small style="color:var(--muted);margin-left:6px;">${escapeHtml(h.at)}</small>
+              </span>
+            </li>
+          `;
+        })
+        .join("");
+    }
+  }
+
+  function launchConfetti() {
+    const layer = $("confettiLayer");
+    if (!layer) return;
+    const colors = ["#38bdf8", "#fb7185", "#fbbf24", "#34d399", "#a78bfa"];
+    for (let i = 0; i < 42; i++) {
+      const piece = document.createElement("span");
+      piece.className = "confetti-piece";
+      piece.style.left = `${Math.random() * 100}%`;
+      piece.style.background = colors[i % colors.length];
+      piece.style.animationDelay = `${Math.random() * 0.45}s`;
+      piece.style.transform = `rotate(${Math.random() * 360}deg)`;
+      layer.appendChild(piece);
+      setTimeout(() => piece.remove(), 2600);
+    }
   }
 
   function initTheme() {
@@ -145,6 +268,13 @@
     const name = RT.sanitizeName($("playerNameInput").value);
     if (!name) {
       showToast("Lütfen önce bir oyuncu adı girin.", "error");
+      $("playerNameInput").focus();
+      return null;
+    }
+    try {
+      if (Profanity) Profanity.assertCleanName(name);
+    } catch (err) {
+      showToast(err.message, "error");
       $("playerNameInput").focus();
       return null;
     }
@@ -491,6 +621,11 @@
       $("turnStatusText").textContent = `🏁 Maç tamamlandı (${match.blue_score || 0} - ${match.red_score || 0})`;
     }
 
+    const lastMoveIdx =
+      Array.isArray(match.move_history) && match.move_history.length > 0
+        ? match.move_history[match.move_history.length - 1].idx
+        : -1;
+
     renderBoardElement(
       $("xoxBoard"),
       $("xoxBoardLines"),
@@ -498,7 +633,8 @@
       match.board,
       match.scored_lines || [],
       isMyTurn && match.status === "playing",
-      (idx) => handleOnlineCellClick(match, idx)
+      (idx) => handleOnlineCellClick(match, idx),
+      lastMoveIdx
     );
 
     renderMatchResultBar(room, match, players, me);
@@ -580,12 +716,11 @@
       .join("");
   }
 
-  function renderBoardElement(boardEl, svgEl, size, boardData, scoredLines, canPlay, onClickCell) {
+  function renderBoardElement(boardEl, svgEl, size, boardData, scoredLines, canPlay, onClickCell, lastMoveIdx) {
     const n = Number(size) || 5;
     const cells = Array.isArray(boardData) ? boardData : Engine.createEmptyBoard(n);
     const lines = Array.isArray(scoredLines) ? scoredLines : [];
 
-    // Hangi kareler puan çizgisinin parçası
     const cellColorMap = {};
     lines.forEach((ln) => {
       if (!ln || !Array.isArray(ln.cells)) return;
@@ -612,6 +747,7 @@
       }
       if (cellColorMap[i] === "blue") btn.classList.add("cell-scored-blue");
       else if (cellColorMap[i] === "red") btn.classList.add("cell-scored-red");
+      if (i === lastMoveIdx) btn.classList.add("cell-last-move");
 
       btn.disabled = !canPlay || val !== null;
       if (!btn.disabled) {
@@ -670,9 +806,19 @@
           state.lastResultNotifiedKey = resultKey;
           const iWon = me && me.team === room.winner_team;
           if (room.winner_team === "draw") AudioFX.playDraw();
-          else if (iWon) AudioFX.playWin();
-          else AudioFX.playLose();
-          if (me && (me.team === "blue" || me.team === "red")) recordStat(iWon);
+          else if (iWon) {
+            AudioFX.playWin();
+            launchConfetti();
+          } else AudioFX.playLose();
+          if (me && (me.team === "blue" || me.team === "red")) {
+            recordMatchResult({
+              mode: "team",
+              modeLabel: "🔵🔴 Takım Savaşı",
+              outcome: room.winner_team === "draw" ? "draw" : iWon ? "win" : "loss",
+              myScore: me.team === "blue" ? match.blue_score : match.red_score,
+              oppScore: me.team === "blue" ? match.red_score : match.blue_score,
+            });
+          }
         }
       } else {
         const champ = findPlayerById(players, room.champion_player_id);
@@ -688,9 +834,20 @@
           if (state.lastResultNotifiedKey !== resultKey) {
             state.lastResultNotifiedKey = resultKey;
             const iWon = Boolean(me && me.id === champ.id);
-            if (iWon) AudioFX.playWin();
-            else AudioFX.playLose();
-            if (me && me.team !== "spectator") recordStat(iWon);
+            if (iWon) {
+              AudioFX.playWin();
+              launchConfetti();
+            } else AudioFX.playLose();
+            if (me && me.team !== "spectator") {
+              const iAmX = match.player_x_id === me.id;
+              recordMatchResult({
+                mode: room.mode,
+                modeLabel: getModeLabel(room.mode),
+                outcome: iWon ? "win" : "loss",
+                myScore: iAmX ? match.blue_score : match.red_score,
+                oppScore: iAmX ? match.red_score : match.blue_score,
+              });
+            }
           }
         } else {
           head.textContent = "🤝 BERABERE!";
@@ -698,7 +855,15 @@
           if (state.lastResultNotifiedKey !== resultKey) {
             state.lastResultNotifiedKey = resultKey;
             AudioFX.playDraw();
-            if (me && me.team !== "spectator") recordStat(false);
+            if (me && me.team !== "spectator") {
+              recordMatchResult({
+                mode: room.mode,
+                modeLabel: getModeLabel(room.mode),
+                outcome: "draw",
+                myScore: match.blue_score || 0,
+                oppScore: match.red_score || 0,
+              });
+            }
           }
         }
       }
@@ -870,7 +1035,13 @@
 
   /* ---------------- TEK OYUNCULU (YEREL BOT) MODU ---------------- */
   function startSoloBotGame() {
-    const name = RT.sanitizeName($("playerNameInput").value) || "Sen";
+    const rawName = RT.sanitizeName($("playerNameInput").value);
+    if (rawName && Profanity && Profanity.containsProfanity(rawName)) {
+      showToast("Oyuncu adında argo veya uygunsuz ifadeler kullanılamaz.", "error");
+      $("playerNameInput").focus();
+      return;
+    }
+    const name = rawName || "Sen";
     const diff = $("soloBotDiff").value || "medium";
     const cfg = Engine.getBoardConfig(state.quickBoardSize);
 
@@ -913,6 +1084,9 @@
       $("soloTurnText").textContent = `🤝 Berabere! (${s.blueScore} - ${s.redScore})`;
     }
 
+    const lastSoloIdx =
+      s.moveHistory.length > 0 ? s.moveHistory[s.moveHistory.length - 1].idx : -1;
+
     renderBoardElement(
       $("soloBoard"),
       $("soloBoardLines"),
@@ -920,7 +1094,8 @@
       s.board,
       s.scoredLines,
       s.status === "playing" && s.turnSide === "blue" && !s.botThinking,
-      handleSoloCellClick
+      handleSoloCellClick,
+      lastSoloIdx
     );
 
     const bar = $("soloResultBar");
@@ -972,17 +1147,18 @@
             s.botThinking = false;
             if (s.winner === "blue") {
               AudioFX.playWin();
-              recordStat(true);
+              launchConfetti();
+              recordMatchResult({ mode: "solo", modeLabel: "🤖 Tek Oyunculu", outcome: "win", myScore: s.blueScore, oppScore: s.redScore });
             } else {
               AudioFX.playLose();
-              recordStat(false);
+              recordMatchResult({ mode: "solo", modeLabel: "🤖 Tek Oyunculu", outcome: "loss", myScore: s.blueScore, oppScore: s.redScore });
             }
             renderSoloGame();
             return;
           } else if (s.status === "draw") {
             s.botThinking = false;
             AudioFX.playDraw();
-            recordStat(false);
+            recordMatchResult({ mode: "solo", modeLabel: "🤖 Tek Oyunculu", outcome: "draw", myScore: s.blueScore, oppScore: s.redScore });
             renderSoloGame();
             return;
           }
@@ -1028,14 +1204,15 @@
       if (s.status === "won") {
         if (s.winner === "blue") {
           AudioFX.playWin();
-          recordStat(true);
+          launchConfetti();
+          recordMatchResult({ mode: "solo", modeLabel: "🤖 Tek Oyunculu", outcome: "win", myScore: s.blueScore, oppScore: s.redScore });
         } else {
           AudioFX.playLose();
-          recordStat(false);
+          recordMatchResult({ mode: "solo", modeLabel: "🤖 Tek Oyunculu", outcome: "loss", myScore: s.blueScore, oppScore: s.redScore });
         }
       } else {
         AudioFX.playDraw();
-        recordStat(false);
+        recordMatchResult({ mode: "solo", modeLabel: "🤖 Tek Oyunculu", outcome: "draw", myScore: s.blueScore, oppScore: s.redScore });
       }
       renderSoloGame();
       return;
@@ -1055,6 +1232,66 @@
       $("soundToggleBtn").textContent = m ? "🔇" : "🔊";
     });
     $("soundToggleBtn").textContent = AudioFX.isMuted() ? "🔇" : "🔊";
+
+    // Profil & Kurallar Modalları
+    $("openProfileBtn").addEventListener("click", () => {
+      renderProfileModal();
+      $("profileModal").classList.remove("hidden");
+    });
+    $("closeProfileBtn").addEventListener("click", () => $("profileModal").classList.add("hidden"));
+    $("profileModal").addEventListener("click", (e) => {
+      if (e.target === $("profileModal")) $("profileModal").classList.add("hidden");
+    });
+
+    $("avatarPicker").addEventListener("click", (e) => {
+      const btn = e.target.closest(".avatar-opt");
+      if (!btn) return;
+      const p = loadProfile();
+      p.avatar = btn.dataset.avatar;
+      saveProfile(p);
+      renderProfileModal();
+      AudioFX.playNotify();
+    });
+
+    $("saveProfileNameBtn").addEventListener("click", () => {
+      const clean = RT.sanitizeName($("profileNameInput").value);
+      if (!clean) {
+        showToast("Lütfen geçerli bir oyuncu adı girin.", "error");
+        return;
+      }
+      try {
+        if (Profanity) Profanity.assertCleanName(clean);
+      } catch (err) {
+        showToast(err.message, "error");
+        return;
+      }
+      RT.saveName(clean);
+      $("playerNameInput").value = clean;
+      showToast("Profil adın güncellendi!", "success");
+    });
+
+    $("resetStatsBtn").addEventListener("click", () => {
+      if (!window.confirm("Tüm istatistiklerin ve maç geçmişin sıfırlansın mı?")) return;
+      const currentAvatar = loadProfile().avatar;
+      const fresh = defaultProfile();
+      fresh.avatar = currentAvatar;
+      saveProfile(fresh);
+      renderProfileModal();
+      showToast("İstatistikler sıfırlandı.", "success");
+    });
+
+    $("rulesModalBtn").addEventListener("click", () => $("rulesModal").classList.remove("hidden"));
+    $("closeRulesBtn").addEventListener("click", () => $("rulesModal").classList.add("hidden"));
+    $("rulesModal").addEventListener("click", (e) => {
+      if (e.target === $("rulesModal")) $("rulesModal").classList.add("hidden");
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        $("profileModal").classList.add("hidden");
+        $("rulesModal").classList.add("hidden");
+      }
+    });
 
     $("brandHomeBtn").addEventListener("click", () => {
       if (state.view === "room") handleLeaveRoom();
@@ -1211,7 +1448,7 @@
         await RT.sendMessage(null, name, "unassigned", "lobby", text);
         await refreshLobbyData();
       } catch (err) {
-        showToast("Mesaj gönderilemedi.", "error");
+        showToast(err.message || "Mesaj gönderilemedi.", "error");
       }
     });
 
@@ -1384,15 +1621,15 @@
       input.value = "";
       const me = state.snapshot.me;
       const ch = state.chatChannel === "team" && (me.team === "blue" || me.team === "red") ? me.team : "room";
-      await RT.sendMessage(state.roomId, me.name, me.team, ch, text).catch(() => {
-        showToast("Mesaj gönderilemedi.", "error");
+      await RT.sendMessage(state.roomId, me.name, me.team, ch, text).catch((err) => {
+        showToast((err && err.message) || "Mesaj gönderilemedi.", "error");
       });
     });
   }
 
   function init() {
     initTheme();
-    renderStats();
+    renderProfileSummary();
     populateMaxPlayersSelect();
     setSelectedLetter("X");
     bindEvents();

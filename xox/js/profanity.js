@@ -75,6 +75,26 @@
     return false;
   }
 
+  function checkSpacedSingleLetters(tokens) {
+    // "a m k", "o.c.", "s.g" gibi ardışık tek harfli parçalardan oluşan kaçışları yakala
+    let run = "";
+    for (let i = 0; i <= tokens.length; i++) {
+      const tok = i < tokens.length ? tokens[i] : "";
+      if (tok.length === 1) {
+        run += tok;
+      } else {
+        if (run.length >= 2) {
+          const collapsed = collapseRepeats(run);
+          if (EXACT_BANNED.has(run) || EXACT_BANNED.has(collapsed)) {
+            return true;
+          }
+        }
+        run = "";
+      }
+    }
+    return false;
+  }
+
   function containsProfanity(text) {
     const raw = String(text || "").trim();
     if (!raw) return false;
@@ -82,11 +102,13 @@
     // 1. Rakamları ayırıcı kabul eden kelime kontrolü (ör: "salak123" -> "salak")
     const plainTokens = normalizeLettersOnly(raw).split(/[^a-z]+/).filter(Boolean);
     if (checkTokenList(plainTokens)) return true;
+    if (checkSpacedSingleLetters(plainTokens)) return true;
 
-    // 2. Leetspeak normalizasyonlu kelime kontrolü (ör: "4mk", "s1ktir")
+    // 2. Leetspeak normalizasyonlu kelime kontrolü (ör: "4mk", "s1ktir", "a.m.k", "o.ç")
     const norm = normalizeText(raw);
     const leetTokens = norm.split(/[^a-z]+/).filter(Boolean);
     if (checkTokenList(leetTokens)) return true;
+    if (checkSpacedSingleLetters(leetTokens)) return true;
 
     // 3. Harfleri nokta/boşluk/tire ile ayırarak kaçma girişimi (ör: "s.i.k.t.i.r", "o r o s p u")
     const compact = collapseRepeats(norm.replace(/[^a-z]/g, ""));

@@ -657,6 +657,9 @@
     $("gameStage").classList.toggle("hidden", isWaiting);
 
     if (isWaiting) {
+      state.eliminatedPromptShownFor = null;
+      state.lastResultNotifiedKey = null;
+      $("eliminatedModal").classList.add("hidden");
       renderWaitingStage(snap);
     } else {
       renderGameStage(snap);

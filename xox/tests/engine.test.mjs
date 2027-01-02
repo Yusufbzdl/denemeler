@@ -136,15 +136,45 @@ test("8 kişilik turnuva ağacı üretimi ve şampiyona kadar ilerleme", () => {
   assert.equal(advF.championId, "p7");
 });
 
-test("Argo ve küfür filtresi isim ve sohbet kaçışlarını engeller, temiz metne izin verir", () => {
-  assert.equal(Profanity.containsProfanity("Yusuf"), false);
-  assert.equal(Profanity.containsProfanity("Mavi Takım harika oynadı!"), false);
-  assert.equal(Profanity.containsProfanity("amk"), true);
-  assert.equal(Profanity.containsProfanity("s.i.k.t.i.r"), true);
-  assert.equal(Profanity.containsProfanity("4mk"), true);
-  assert.equal(Profanity.containsProfanity("o r o s p u"), true);
-  assert.throws(() => Profanity.assertCleanName("salak123"));
-  assert.throws(() => Profanity.assertCleanMessage("bu ne boktan hamle"));
+test("Argo ve küfür filtresi tüm kaçışları engeller, normal Türkçe isim/mesajlarda yanlış pozitif vermez", () => {
+  // Temiz isimler ve cümleler (false-positive olmamalı!)
+  const cleanSamples = [
+    "Yusuf",
+    "Kemal",
+    "Okan",
+    "Sıla",
+    "Boksör",
+    "Amca",
+    "Mavi Takım harika oynadı!",
+    "Sıkıntı yok, çok güzel hamle!",
+    "Rövanş atalım mı?",
+  ];
+  for (const s of cleanSamples) {
+    assert.equal(Profanity.containsProfanity(s), false, `Yanlış pozitif: ${s}`);
+  }
+
+  // Yasaklı argo/küfür ve kaçış girişimleri (hepsi yakalanmalı!)
+  const badSamples = [
+    "amk",
+    "a.m.k",
+    "a m k",
+    "4mk",
+    "o.ç",
+    "o ç",
+    "s.g",
+    "s1ktir",
+    "s.i.k.t.i.r",
+    "o r o s p u",
+    "salak123",
+    "bu ne boktan hamle",
+    "f u c k",
+  ];
+  for (const b of badSamples) {
+    assert.equal(Profanity.containsProfanity(b), true, `Kaçan argo: ${b}`);
+  }
+
+  assert.throws(() => Profanity.assertCleanName("a.m.k"));
+  assert.throws(() => Profanity.assertCleanMessage("o.ç ne yapıyorsun"));
 });
 
 console.log(`\n🎉 Toplam ${passed} X-O-X puanlama ve argo filtresi testi başarıyla geçti!`);

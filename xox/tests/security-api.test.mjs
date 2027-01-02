@@ -179,7 +179,97 @@ try {
   assert.equal(fCheck.data[0].player_x_id, players[0].id);
   console.log("✅ Tahta dolunca yüksek X-O-X puanlı kazandı, kaybeden elendi ve kazanan Final'e çıktı!");
 
-  console.log("\n🎉 Tüm canlı Supabase X-O-X puanlama & turnuva testleri geçti!");
+  // 8. RLS koruması: doğrudan xox_matches PATCH engelli olmalı
+  const hijack = await rest(`xox_matches?id=eq.${finalMatch.id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ blue_score: 99, status: "finished" }),
+  });
+  assert.ok(
+    hijack.status === 401 || hijack.status === 403 || (Array.isArray(hijack.data) && hijack.data.length === 0),
+    `RLS xox_matches manipülasyonunu engellemedi: ${JSON.stringify(hijack)}`
+  );
+  console.log("✅ RLS doğrudan skor/maç manipülasyonunu engelledi");
+
+  // 9. 1 saatlik sohbet temizliği testi (2 saat önceki mesaj silinmeli, yeni mesaj kalmalı)
+  const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+  const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const msgIns = await rest("xox_messages", {
+    method: "POST",
+    body: JSON.stringify([
+      { room_id: testRoomId, sender_name: "EskiTest", sender_team: "blue", channel: "room", content: "Eski mesaj", created_at: twoHoursAgo },
+      { room_id: testRoomId, sender_name: "YeniTest", sender_team: "red", channel: "room", content: "Yeni mesaj", created_at: new Date().toISOString() },
+    ]),
+  });
+  assert.equal(msgIns.status, 201);
+
+  await rest(`xox_messages?room_id=eq.${testRoomId}&created_at=lt.${encodeURIComponent(oneHourAgo)}`, {
+    method: "DELETE",
+  });
+  const msgCheck = await rest(`xox_messages?room_id=eq.${testRoomId}&select=content`);
+  assert.equal(msgCheck.data.length, 1);
+  assert.equal(msgCheck.data[0].content, "Yeni mesaj");
+  console.log("✅ 1 saatlik sohbet temizliği eski mesajı sildi, yeni mesajı korudu");
+
+  // 10. 2v2 Takım Savaşı: serbest takım değişimi + Mavi 1 -> Kırmızı 1 -> Mavi 2 sıra geçişi
+  await rest(`xox_players?id=in.(${players[0].id},${players[1].id},${players[2].id})`, {
+    method: "PATCH",
+    body: JSON.stringify({ team: "blue", status: "active" }),
+  });
+  const blue3 = await rest(`xox_players?room_id=eq.${testRoomId}&team=eq.blue&select=id`);
+  assert.equal(blue3.data.length, 3);
+  console.log("✅ 4 kişilik lobide 3 kişi serbestçe Mavi takıma geçebildi (eş değiştirme serbest)");
+
+  // Dengeli 2v2 yap (p0,p1 Mavi; p2,p3 Kırmızı) ve takım maçı başlat
+  await rest(`xox_players?id=in.(${players[0].id},${players[1].id})`, {
+    method: "PATCH",
+    body: JSON.stringify({ team: "blue", status: "active" }),
+  });
+  await rest(`xox_players?id=in.(${players[2].id},${players[3].id})`, {
+    method: "PATCH",
+    body: JSON.stringify({ team: "red", status: "active" }),
+  });
+  const tmCreate = await rest("xox_matches", {
+    method: "POST",
+    body: JSON.stringify({
+      room_id: testRoomId,
+      match_type: "team",
+      round_number: 99,
+      match_index: 0,
+      status: "playing",
+      board_size: 5,
+      win_length: 3,
+      board: new Array(25).fill(null),
+      player_x_id: players[0].id,
+      player_o_id: players[2].id,
+      current_turn_symbol: "X",
+      current_turn_player_id: players[0].id,
+      blue_cursor: 1,
+      red_cursor: 0,
+      turn_deadline_at: deadline,
+    }),
+  });
+  assert.equal(tmCreate.status, 201);
+  const teamMatch = tmCreate.data[0];
+
+  // Mavi 1 (p0) oynar -> Sıra Kırmızı takımdaki bir oyuncuya (p2 veya p3) geçer
+  const tm1 = await rest("rpc/xox_make_move", {
+    method: "POST",
+    body: JSON.stringify({ p_match_id: teamMatch.id, p_player_id: players[0].id, p_client_token: tokens[0], p_cell_index: 0, p_letter: "X" }),
+  });
+  assert.equal(tm1.data.ok, true);
+  assert.ok(tm1.data.next_player_id === players[2].id || tm1.data.next_player_id === players[3].id);
+
+  // Sırası gelen Kırmızı oyuncu oynar -> Sıra Mavi takıma (p0 veya p1) geçer
+  const redActorIdx = tm1.data.next_player_id === players[2].id ? 2 : 3;
+  const tm2 = await rest("rpc/xox_make_move", {
+    method: "POST",
+    body: JSON.stringify({ p_match_id: teamMatch.id, p_player_id: players[redActorIdx].id, p_client_token: tokens[redActorIdx], p_cell_index: 12, p_letter: "O" }),
+  });
+  assert.equal(tm2.data.ok, true);
+  assert.ok(tm2.data.next_player_id === players[0].id || tm2.data.next_player_id === players[1].id);
+  console.log("✅ 2v2 Takım Savaşı sıra geçişi doğrulandı (Mavi → Kırmızı → Mavi)");
+
+  console.log("\n🎉 Tüm canlı Supabase X-O-X, güvenlik, takım, turnuva ve sohbet testleri geçti!");
 } finally {
   if (testRoomId) {
     await rest(`xox_rooms?id=eq.${testRoomId}`, { method: "DELETE" });

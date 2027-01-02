@@ -204,4 +204,22 @@ test("5 ard arda (tek seferde 5'li seri) X-O-X yapıldığında ek +1 bonus puan
   assert.equal(res.comboStreak, 5);
 });
 
+test("Önceden puan alınmış aynı X-O-X üçlüsü asla tekrar puan vermez ve X-O-X yapamayınca seri sıfırlanır", () => {
+  const b = ["X", "O", "X", null, null, null, null, null, null];
+  const existing = [{ cells: [0, 1, 2], side: "blue" }];
+  // Oyuncu 4'e O koyuyor -> yeni X-O-X yok, [0,1,2] tekrar sayılmamalı, seri 0 olmalı ve sıra red'e geçmeli
+  const res = Engine.applyMove(
+    { board: b, boardSize: 3, status: "playing", turnSide: "blue", blueScore: 1, redScore: 0, comboStreak: 3, scoredLines: existing },
+    4,
+    "O",
+    "blue"
+  );
+  assert.equal(res.ok, true);
+  assert.equal(res.pointsGained, 0);
+  assert.equal(res.blueScore, 1);
+  assert.equal(res.comboStreak, 0);
+  assert.equal(res.extraTurn, false);
+  assert.equal(res.turnSide, "red");
+});
+
 console.log(`\n🎉 Toplam ${passed} X-O-X puanlama ve argo filtresi testi başarıyla geçti!`);

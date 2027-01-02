@@ -150,17 +150,32 @@
 
     nextBoard[idx] = letter;
 
-    const newLines = findNewXoxLines(nextBoard, n, idx, letter);
+    const prevScoredLines = Array.isArray(state.scoredLines) ? state.scoredLines.slice() : [];
+    const existingLineKeys = new Set(
+      prevScoredLines
+        .filter((ln) => ln && Array.isArray(ln.cells))
+        .map((ln) => ln.cells.slice().sort((a, b) => a - b).join(","))
+    );
+
+    const rawNewLines = findNewXoxLines(nextBoard, n, idx, letter);
+    const newLines = [];
+    for (let i = 0; i < rawNewLines.length; i++) {
+      const key = rawNewLines[i].slice().sort((a, b) => a - b).join(",");
+      if (!existingLineKeys.has(key)) {
+        existingLineKeys.add(key);
+        newLines.push(rawNewLines[i]);
+      }
+    }
+
     const pointsGained = newLines.length;
 
-    // 5 ard arda (tek seferde alınan 5'li seri) -> +1 bonus puan!
+    // 5 ard arda (tek seferde alınan 5'li seri) -> her 5 X-O-X için +1 bonus puan!
     const prevCombo = Number(state.comboStreak) || 0;
     const nextCombo = pointsGained > 0 ? prevCombo + pointsGained : 0;
     const comboBonus =
       pointsGained > 0 ? Math.floor(nextCombo / 5) - Math.floor(prevCombo / 5) : 0;
     const totalPoints = pointsGained + comboBonus;
 
-    const prevScoredLines = Array.isArray(state.scoredLines) ? state.scoredLines.slice() : [];
     newLines.forEach((cells) => {
       prevScoredLines.push({ cells, side });
     });

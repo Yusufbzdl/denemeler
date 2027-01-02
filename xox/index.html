@@ -358,6 +358,7 @@
               <span class="round-mini" id="matchRoundBadge">1v1</span>
               <div class="timer-pill" id="turnTimerText">15s</div>
               <div class="timer-track"><div id="timerFill" class="timer-fill"></div></div>
+              <div id="onlineComboBadge" class="combo-badge hidden">🔥 0/5</div>
               <div id="turnStatusText" class="turn-text-mini">Sıra bekleniyor...</div>
             </div>
           </div>
@@ -454,6 +455,7 @@
             <button type="button" class="letter-btn letter-o" data-letter="O">O</button>
           </div>
           <div class="left-turn-meta">
+            <div id="soloComboBadge" class="combo-badge hidden">🔥 0/5</div>
             <div id="soloTurnText" class="turn-text-mini">Senin sıran!</div>
           </div>
         </div>
@@ -598,7 +600,10 @@
         <div class="stat-box stat-loss"><strong id="pStatLosses">0</strong><span>Mağlubiyet</span></div>
         <div class="stat-box"><strong id="pStatDraws">0</strong><span>Beraberlik</span></div>
         <div class="stat-box stat-gold"><strong id="pStatWinRate">0%</strong><span>Kazanma %</span></div>
-        <div class="stat-box stat-blue"><strong id="pStatTotalXox">0</strong><span>Toplam X-O-X</span></div>
+        <div class="stat-box stat-blue"><strong id="pStatTotalXox">0</strong><span>Toplam Puan</span></div>
+        <div class="stat-box"><strong id="pStatBestMove">0</strong><span>Tek Hamle Rekoru</span></div>
+        <div class="stat-box stat-gold"><strong id="pStatBonuses">0</strong><span>5'li Bonus</span></div>
+        <div class="stat-box stat-blue"><strong id="pStatExtraTurns">0</strong><span>Ekstra Hamle</span></div>
         <div class="stat-box"><strong id="pStatStreak">0</strong><span>Aktif Seri</span></div>
         <div class="stat-box stat-gold"><strong id="pStatBestStreak">0</strong><span>En İyi Seri</span></div>
       </div>
@@ -631,16 +636,20 @@
           <p>Sıran geldiğinde hem <b>X</b> hem <b>O</b> koyabilirsin. Klavyede X veya O tuşuna basarak da hızlıca değiştirebilirsin.</p>
         </div>
         <div class="rule-item">
-          <strong>2. X-O-X Yap = +1 Puan + Ekstra Hamle</strong>
-          <p>Yatay, dikey veya çapraz <b>X-O-X</b> tamamladığında her üçlü için <b>+1 puan</b> alır ve tekrar oynarsın.</p>
+          <strong>2. X-O-X Yap = +1 Puan + Devam Et</strong>
+          <p>Yatay, dikey veya çapraz <b>X-O-X</b> yaptıkça her üçlü için <b>+1 puan</b> alır ve <b>X-O-X yapamayana kadar</b> oynamaya devam edersin. Yapamadığın anda sıra rakibe geçer.</p>
         </div>
         <div class="rule-item">
-          <strong>3. En Yüksek Puan Kazanır</strong>
-          <p>Tahta dolduğunda en çok X-O-X yapan oyuncu veya takım kazanır. Turnuvada eşitlikte ani ölüm tekrar maçı başlar.</p>
+          <strong>3. 5'li Kombo Bonusu (+1 Ekstra Puan)</strong>
+          <p>Sıra rakibe geçmeden tek seride her <b>5 X-O-X</b> yaptığında (5., 10., 15. ...) otomatik <b>+1 bonus puan</b> kazanırsın!</p>
         </div>
         <div class="rule-item">
-          <strong>4. Takım &amp; Turnuva</strong>
-          <p>Takım modunda Mavi vs Kırmızı sırayla oynar. Turnuvada kazananlar üst tura yükselir, elenenler canlı izleyebilir veya çıkabilir.</p>
+          <strong>4. En Yüksek Puan Kazanır</strong>
+          <p>Tahta dolduğunda en yüksek puana sahip oyuncu veya takım kazanır. Turnuvada eşitlik olursa ani ölüm tekrar maçı başlar.</p>
+        </div>
+        <div class="rule-item">
+          <strong>5. Takım &amp; Turnuva</strong>
+          <p>Takım modunda puanlar takıma yazılır ve Mavi vs Kırmızı sırayla oynar. Turnuvada kazananlar üst tura çıkar, elenenler canlı izleyebilir veya çıkabilir.</p>
         </div>
       </div>
     </div>

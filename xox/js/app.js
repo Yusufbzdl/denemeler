@@ -36,6 +36,7 @@
     landscapeOverride: null, // null (auto) | true (force) | false (off)
     isTypingInput: false,
     lastLandscapeActive: false,
+    lastTickKey: null,
     tut: {
       step: 1, // 1 | 2 | 3 (done)
       letter: "O",
@@ -99,12 +100,28 @@
       losses: 0,
       draws: 0,
       totalXox: 0,
+      bestSingleMove: 0,
+      totalBonuses: 0,
+      totalExtraTurns: 0,
       streak: 0,
       bestStreak: 0,
       tournamentWins: 0,
       teamGames: 0,
       history: [],
     };
+  }
+
+  function recordMovePerformance(pointsGained, comboBonus) {
+    if (!pointsGained || pointsGained <= 0) return;
+    const p = loadProfile();
+    p.totalExtraTurns = (p.totalExtraTurns || 0) + 1;
+    if (pointsGained > (p.bestSingleMove || 0)) {
+      p.bestSingleMove = pointsGained;
+    }
+    if (comboBonus > 0) {
+      p.totalBonuses = (p.totalBonuses || 0) + comboBonus;
+    }
+    saveProfile(p);
   }
 
   function loadProfile() {
@@ -306,7 +323,7 @@
       $("tutDoneActions").style.display = "none";
     } else {
       $("tutStepBadge").textContent = "✅ Tamamlandı!";
-      $("tutInstruction").innerHTML = "Tebrikler! Tahta dolduğunda en çok <b>X-O-X</b> puanı toplayan oyuncu veya takım kazanır.";
+      $("tutInstruction").innerHTML = "Tebrikler! <b>X-O-X</b> yaptıkça oynamaya devam edersin; tek seride her <b>5 X-O-X</b> için <b>+1 bonus puan</b> kazanırsın. Tahta dolduğunda en çok puan alan kazanır!";
       $("tutDoneActions").style.display = "grid";
     }
 
@@ -414,9 +431,12 @@
     $("pStatLosses").textContent = String(p.losses);
     $("pStatDraws").textContent = String(p.draws);
     $("pStatWinRate").textContent = `${winRate}%`;
-    $("pStatTotalXox").textContent = String(p.totalXox);
-    $("pStatStreak").textContent = String(p.streak);
-    $("pStatBestStreak").textContent = String(p.bestStreak);
+    $("pStatTotalXox").textContent = String(p.totalXox || 0);
+    if ($("pStatBestMove")) $("pStatBestMove").textContent = String(p.bestSingleMove || 0);
+    if ($("pStatBonuses")) $("pStatBonuses").textContent = String(p.totalBonuses || 0);
+    if ($("pStatExtraTurns")) $("pStatExtraTurns").textContent = String(p.totalExtraTurns || 0);
+    $("pStatStreak").textContent = String(p.streak || 0);
+    $("pStatBestStreak").textContent = String(p.bestStreak || 0);
 
     const badges = [
       { icon: "🥇", label: "İlk Zafer", ok: p.wins >= 1 },
@@ -861,6 +881,17 @@
 
     $("onlineLetterPicker").classList.toggle("hidden", isSpectating || match.status !== "playing");
 
+    // Canlı 5'li seri göstergesi (Online)
+    const comboEl = $("onlineComboBadge");
+    if (comboEl) {
+      const cStreak = Number(match.combo_streak) || 0;
+      comboEl.classList.toggle("hidden", match.status !== "playing" || cStreak <= 0);
+      if (cStreak > 0) {
+        const mod = cStreak % 5 === 0 ? 5 : cStreak % 5;
+        comboEl.textContent = `🔥 ${mod}/5`;
+      }
+    }
+
     if (match.status === "playing") {
       if (isMyTurn) {
         $("turnStatusText").textContent = "🎯 Senin sıran!";
@@ -1119,7 +1150,10 @@
 
     const isHost = Boolean(me && me.is_host);
     const resultKey = `${room.id}:${match.id}:${room.status}:${match.status}`;
-    const scoreStr = `Skor: ${match.blue_score || 0} - ${match.red_score || 0}`;
+    const diff = Math.abs((match.blue_score || 0) - (match.red_score || 0));
+    const scoreStr = diff > 0
+      ? `Skor: ${match.blue_score || 0} - ${match.red_score || 0} (+${diff} fark)`
+      : `Skor: ${match.blue_score || 0} - ${match.red_score || 0}`;
 
     if (room.status === "finished") {
       if (room.mode === "team") {
@@ -1255,6 +1289,7 @@
         AudioFX.playNotify();
         const pts = res.total_points || res.points_gained;
         const side = res.side || (match.current_turn_symbol === "X" ? "blue" : "red");
+        recordMovePerformance(res.points_gained || pts, res.combo_bonus || 0);
         showScorePop("onlineScorePop", pts, side, res.combo_bonus || 0);
       }
       const fresh = await RT.fetchRoomSnapshot(state.roomId, state.myPlayerId);
@@ -1339,6 +1374,15 @@
     $("turnTimerText").classList.toggle("danger", leftSec <= 5);
     $("timerFill").style.width = `${pct}%`;
 
+    // Son 5 saniyede hafif sesli uyarı
+    if (leftSec > 0 && leftSec <= 5) {
+      const tickKey = `${match.id}:${match.turn_deadline_at}:${leftSec}`;
+      if (state.lastTickKey !== tickKey) {
+        state.lastTickKey = tickKey;
+        AudioFX.playTick();
+      }
+    }
+
     if (leftMs <= 0) {
       const tKey = `${match.id}:${match.turn_deadline_at}`;
       if (!state.timeoutBusyKeys.has(tKey)) {
@@ -1407,6 +1451,17 @@
     $("soloRedScore").textContent = String(s.redScore);
     $("soloSideX").classList.toggle("active-turn", s.status === "playing" && s.turnSide === "blue");
     $("soloSideO").classList.toggle("active-turn", s.status === "playing" && s.turnSide === "red");
+
+    // Canlı 5'li seri göstergesi (Solo)
+    const soloComboEl = $("soloComboBadge");
+    if (soloComboEl) {
+      const sc = Number(s.comboStreak) || 0;
+      soloComboEl.classList.toggle("hidden", s.status !== "playing" || sc <= 0);
+      if (sc > 0) {
+        const mod = sc % 5 === 0 ? 5 : sc % 5;
+        soloComboEl.textContent = `🔥 ${mod}/5`;
+      }
+    }
 
     if (s.status === "playing") {
       $("soloTurnText").textContent = s.turnSide === "blue" ? "🎯 Senin sıran!" : "🤖 Bot oynuyor...";
@@ -1531,6 +1586,7 @@
 
     if (res.totalPoints > 0 && s.status === "playing") {
       AudioFX.playNotify();
+      recordMovePerformance(res.pointsGained, res.comboBonus || 0);
       showScorePop("soloScorePop", res.totalPoints, "blue", res.comboBonus || 0);
     }
 
